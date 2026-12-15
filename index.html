@@ -1,1 +1,2544 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+  <meta name="theme-color" content="#0f766e">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+  <title>テニスElo計算 &amp; 団体戦分け</title>
+  <style>
+    *, *::before, *::after { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+    html, body {
+      margin: 0; padding: 0; width: 100%; overflow-x: hidden;
+      background: #f1f5f9; color: #0f172a;
+      font-family: -apple-system, BlinkMacSystemFont, "Hiragino Kaku Gothic ProN", "Hiragino Sans", Meiryo, sans-serif;
+      font-size: 14px; line-height: 1.5;
+    }
+    body { padding-bottom: 82px; }
+    button, input, select, textarea { font-family: inherit; font-size: inherit; }
+    button { cursor: pointer; border: none; background: none; }
 
+    .app-header {
+      position: sticky; top: 0; z-index: 30;
+      background: linear-gradient(135deg, #0f766e 0%, #0d9488 100%);
+      color: #fff; padding: 12px 14px;
+      display: flex; align-items: center; justify-content: space-between; gap: 8px;
+      box-shadow: 0 2px 8px rgba(15, 118, 110, 0.25);
+    }
+    .app-logo {
+      width: 34px; height: 34px; border-radius: 10px;
+      background: #bef264; color: #064e3b;
+      display: flex; align-items: center; justify-content: center;
+      font-size: 18px; font-weight: 900; flex-shrink: 0;
+    }
+    .app-title { font-size: 15px; font-weight: 800; margin: 0; }
+    .app-subtitle { font-size: 10px; color: #ccfbf1; margin: 0; }
+    .header-badge {
+      background: rgba(255,255,255,0.18); border: 1px solid rgba(255,255,255,0.3);
+      border-radius: 999px; padding: 4px 10px; font-size: 11px; font-weight: 700; white-space: nowrap;
+    }
+
+    .main-container { max-width: 680px; margin: 0 auto; padding: 12px; }
+    .tab-panel { display: none; }
+    .tab-panel.active { display: block; }
+
+    .card {
+      background: #fff; border-radius: 16px; padding: 14px; margin-bottom: 12px;
+      border: 1px solid #e2e8f0; box-shadow: 0 1px 3px rgba(15, 23, 42, 0.04);
+    }
+    .card-header { display: flex; align-items: center; justify-content: space-between; gap: 8px; margin-bottom: 10px; }
+    .card-title { font-size: 14px; font-weight: 800; color: #0f172a; margin: 0; }
+    .card-desc { font-size: 11px; color: #64748b; margin: 2px 0 0 0; }
+
+    .btn {
+      display: inline-flex; align-items: center; justify-content: center; gap: 4px;
+      padding: 10px 12px; border-radius: 12px; font-size: 12px; font-weight: 800;
+    }
+    .btn:active { transform: scale(0.98); }
+    .btn-primary { background: linear-gradient(135deg, #0f766e 0%, #0d9488 100%); color: #fff; box-shadow: 0 3px 10px rgba(15, 118, 110, 0.25); }
+    .btn-dark { background: #1e293b; color: #fff; }
+    .btn-soft-teal { background: #f0fdfa; color: #0f766e; border: 1px solid #99f6e4; }
+    .btn-soft-blue { background: #eff6ff; color: #1d4ed8; border: 1px solid #bfdbfe; }
+    .btn-soft-amber { background: #fffbeb; color: #b45309; border: 1px solid #fde68a; }
+    .btn-soft-gray { background: #f1f5f9; color: #475569; border: 1px solid #cbd5e1; }
+    .btn-soft-red { background: #fef2f2; color: #b91c1c; border: 1px solid #fecaca; }
+    .btn-full { width: 100%; padding: 13px 16px; font-size: 14px; }
+    .btn-sm { padding: 7px 10px; font-size: 11px; border-radius: 9px; }
+    .btn-row { display: flex; flex-wrap: wrap; gap: 6px; }
+    .grid-2 { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; }
+    .grid-3 { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 6px; }
+
+    .textarea-input {
+      width: 100%; min-height: 150px; padding: 10px; border-radius: 12px;
+      border: 1.5px solid #cbd5e1; background: #f8fafc; color: #0f172a;
+      font-size: 12px; line-height: 1.5; resize: vertical; outline: none;
+    }
+    .textarea-input:focus { border-color: #0f766e; background: #fff; }
+    .text-input, .num-input, .select-input {
+      padding: 8px 10px; border-radius: 10px; border: 1.5px solid #cbd5e1;
+      background: #f8fafc; color: #0f172a; font-size: 12px; font-weight: 700; outline: none;
+    }
+    .mode-switch { display: grid; grid-template-columns: 1fr 1fr; gap: 6px; background: #f1f5f9; padding: 4px; border-radius: 12px; }
+    .mode-option { padding: 9px 6px; border-radius: 9px; text-align: center; font-size: 11px; font-weight: 800; color: #475569; }
+    .mode-option.active { background: #fff; color: #0f766e; box-shadow: 0 1px 3px rgba(0,0,0,0.08); }
+
+    .chip-wrap { display: flex; flex-wrap: wrap; gap: 6px; }
+    .player-chip {
+      display: inline-flex; align-items: center; gap: 4px; padding: 6px 10px;
+      border-radius: 999px; font-size: 11px; font-weight: 800;
+      border: 1.5px solid #cbd5e1; background: #f8fafc; color: #64748b;
+    }
+    .player-chip.visible { background: #f0fdfa; border-color: #14b8a6; color: #0f766e; }
+
+    .rank-list { display: flex; flex-direction: column; gap: 8px; }
+    .rank-item {
+      display: flex; align-items: center; justify-content: space-between; gap: 8px;
+      padding: 10px 12px; border-radius: 14px; background: #fff; border: 1px solid #e2e8f0;
+    }
+    .rank-item.top1 { background: linear-gradient(90deg, #fefce8 0%, #fff 55%); border-color: #fde047; }
+    .rank-item.top2 { background: linear-gradient(90deg, #f8fafc 0%, #fff 55%); border-color: #cbd5e1; }
+    .rank-item.top3 { background: linear-gradient(90deg, #fff7ed 0%, #fff 55%); border-color: #fed7aa; }
+    .rank-num {
+      width: 28px; height: 28px; border-radius: 9px; background: #f1f5f9; color: #334155;
+      font-weight: 900; font-size: 13px; display: flex; align-items: center; justify-content: center; flex-shrink: 0;
+    }
+    .rank-item.top1 .rank-num { background: #facc15; color: #713f12; }
+    .rank-item.top2 .rank-num { background: #cbd5e1; color: #1e293b; }
+    .rank-item.top3 .rank-num { background: #fdba74; color: #7c2d12; }
+    .rank-info { flex: 1; min-width: 0; }
+    .rank-name { font-size: 14px; font-weight: 800; color: #0f172a; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+    .rank-stats { font-size: 11px; color: #64748b; }
+    .rank-score-box { text-align: right; flex-shrink: 0; }
+    .rank-rate { font-size: 16px; font-weight: 900; color: #0f766e; font-variant-numeric: tabular-nums; }
+    .delta-badge { display: inline-block; font-size: 10px; font-weight: 800; padding: 1px 6px; border-radius: 6px; }
+    .delta-plus { background: #dcfce7; color: #15803d; }
+    .delta-minus { background: #fee2e2; color: #b91c1c; }
+    .delta-zero { background: #f1f5f9; color: #64748b; }
+    .row-hide-btn { padding: 6px 8px; border-radius: 9px; background: #f1f5f9; color: #64748b; font-size: 12px; }
+
+    .member-select-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 6px; max-height: 250px; overflow-y: auto; }
+    .member-card-btn {
+      display: flex; align-items: center; justify-content: space-between; gap: 6px;
+      padding: 9px 10px; border-radius: 11px; border: 1.5px solid #e2e8f0;
+      background: #f8fafc; color: #334155; text-align: left;
+    }
+    .member-card-btn.selected { background: #0f766e; border-color: #0f766e; color: #fff; }
+    .member-card-name { font-size: 12px; font-weight: 800; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+    .member-card-rate { font-size: 11px; opacity: 0.85; }
+    .check-box-icon {
+      width: 18px; height: 18px; border-radius: 5px; border: 1.5px solid #cbd5e1;
+      background: #fff; color: #0f766e; font-size: 11px; font-weight: 900;
+      display: flex; align-items: center; justify-content: center; flex-shrink: 0;
+    }
+    .member-card-btn.selected .check-box-icon { background: #bef264; border-color: #bef264; color: #064e3b; }
+
+    .odd-alert-box { margin-top: 10px; padding: 10px 12px; border-radius: 12px; background: #fffbeb; border: 1.5px solid #fbbf24; }
+    .double-hero-banner {
+      display: flex; align-items: center; gap: 10px; padding: 12px; border-radius: 14px;
+      background: linear-gradient(135deg, #fef3c7 0%, #fde68a 100%); border: 2px solid #f59e0b; margin-bottom: 10px;
+    }
+    .double-hero-badge {
+      background: #d97706; color: #fff; font-size: 11px; font-weight: 900;
+      padding: 6px 9px; border-radius: 10px; text-align: center; line-height: 1.2; flex-shrink: 0;
+    }
+    .team-box { border-radius: 14px; overflow: hidden; border: 2px solid #e2e8f0; background: #fff; margin-bottom: 10px; }
+    .team-box.team-a { border-color: #fecaca; }
+    .team-box.team-b { border-color: #bfdbfe; }
+    .team-box-head { padding: 10px 12px; color: #fff; display: flex; align-items: center; justify-content: space-between; }
+    .team-a .team-box-head { background: linear-gradient(135deg, #dc2626 0%, #e11d48 100%); }
+    .team-b .team-box-head { background: linear-gradient(135deg, #2563eb 0%, #4f46e5 100%); }
+    .team-member-row { display: flex; align-items: center; justify-content: space-between; padding: 9px 12px; border-bottom: 1px solid #f1f5f9; font-size: 13px; }
+    .team-member-row:last-child { border-bottom: none; }
+    .team-member-row.is-double-row { background: #fffbeb; }
+    .double-tag {
+      display: inline-block; margin-left: 6px; padding: 2px 7px; border-radius: 6px;
+      background: #fef3c7; border: 1px solid #f59e0b; color: #92400e; font-size: 10px; font-weight: 900;
+    }
+
+    .date-divider {
+      font-size: 12px; font-weight: 900; color: #0f766e; background: #f0fdfa;
+      border: 1px solid #ccfbf1; padding: 6px 12px; border-radius: 10px; margin: 12px 0 8px 0;
+    }
+    .match-card { padding: 10px 12px; border-radius: 13px; border: 1px solid #e2e8f0; background: #fff; margin-bottom: 7px; }
+    .match-vs-row { display: flex; align-items: center; justify-content: space-between; gap: 6px; margin: 5px 0; font-weight: 800; font-size: 13px; }
+    .score-pill { padding: 3px 10px; border-radius: 999px; background: #0f172a; color: #fff; font-size: 12px; font-weight: 900; white-space: nowrap; }
+
+    .chart-wrap { position: relative; width: 100%; height: 280px; }
+    #eloCanvas { width: 100%; height: 100%; display: block; }
+
+    .bottom-nav {
+      position: fixed; left: 0; right: 0; bottom: 0; z-index: 40;
+      background: rgba(255,255,255,0.97); border-top: 1px solid #cbd5e1;
+      display: grid; grid-template-columns: repeat(5, 1fr); height: 64px;
+    }
+    .nav-btn {
+      display: flex; flex-direction: column; align-items: center; justify-content: center;
+      gap: 2px; color: #64748b; font-size: 10px; font-weight: 800; padding: 4px 2px;
+    }
+    .nav-btn .nav-icon { font-size: 17px; line-height: 1; padding: 3px 10px; border-radius: 999px; }
+    .nav-btn.active { color: #0f766e; }
+    .nav-btn.active .nav-icon { background: #ccfbf1; }
+
+    .modal-backdrop {
+      position: fixed; inset: 0; z-index: 50; background: rgba(15, 23, 42, 0.55);
+      display: none; align-items: center; justify-content: center; padding: 14px;
+    }
+    .modal-backdrop.open { display: flex; }
+    .modal-box { width: 100%; max-width: 440px; max-height: 85vh; overflow-y: auto; background: #fff; border-radius: 18px; padding: 16px; }
+
+    .toast {
+      position: fixed; left: 50%; bottom: 76px; transform: translateX(-50%) translateY(20px);
+      z-index: 60; background: #0f172a; color: #fff; padding: 10px 16px; border-radius: 999px;
+      font-size: 12px; font-weight: 700; opacity: 0; pointer-events: none; transition: opacity 0.2s, transform 0.2s;
+      max-width: 90vw; text-align: center;
+    }
+    .toast.show { opacity: 1; transform: translateX(-50%) translateY(0); }
+  </style>
+</head>
+<body>
+
+  <header class="app-header">
+    <div style="display:flex;align-items:center;gap:9px;">
+      <div class="app-logo">🎾</div>
+      <div>
+        <h1 class="app-title">テニスElo計算 &amp; 団体戦分け</h1>
+        <p class="app-subtitle">蟹江テニス Team East・LINE共有対応</p>
+      </div>
+    </div>
+    <div class="header-badge" id="savedMemberBadge">保存 0名</div>
+  </header>
+
+  <main class="main-container">
+
+    <!-- タブ1: 入力・計算 -->
+    <section id="tab-calc" class="tab-panel active">
+      <div class="card">
+        <div class="card-header">
+          <div>
+            <h2 class="card-title">📋 対戦結果テキスト入力</h2>
+            <p class="card-desc">LINEトーク履歴や試合結果を貼り付け（シングルス・ダブルス両対応）</p>
+          </div>
+        </div>
+        <textarea id="matchInputText" class="textarea-input" placeholder="ここに対戦結果テキストを貼り付けてください..."></textarea>
+        <div class="btn-row" style="margin-top:8px;">
+          <button type="button" id="btnPasteOverwrite" class="btn btn-soft-teal btn-sm">📥 上書き貼付</button>
+          <button type="button" id="btnPasteAppend" class="btn btn-soft-blue btn-sm">➕ 末尾に追記</button>
+          <button type="button" id="btnLoadSample" class="btn btn-soft-amber btn-sm">🎾 全履歴サンプル読込</button>
+          <button type="button" id="btnClearText" class="btn btn-soft-red btn-sm">🗑️ クリア</button>
+        </div>
+      </div>
+
+      <div class="card">
+        <div class="card-header" id="settingsDrawerHeader" style="margin-bottom:0;cursor:pointer;">
+          <h2 class="card-title">⚙️ 計算ルール設定</h2>
+          <span id="settingsToggleLabel" style="font-size:11px;font-weight:800;color:#0f766e;">開く ▼</span>
+        </div>
+        <div id="settingsDrawerBody" style="display:none;margin-top:10px;padding-top:10px;border-top:1px solid #f1f5f9;">
+          <div class="mode-switch" style="margin-bottom:10px;">
+            <button type="button" id="modeResetBtn" class="mode-option active">履歴から新規計算 (1500〜)</button>
+            <button type="button" id="modeAccBtn" class="mode-option">保存済みレートに追記計算</button>
+          </div>
+          <div class="grid-3">
+            <div>
+              <label style="display:block;font-size:10px;font-weight:800;color:#64748b;margin-bottom:3px;">初期レート</label>
+              <input type="number" id="initRatingInput" class="num-input" style="width:100%;" value="1500" step="10">
+            </div>
+            <div>
+              <label style="display:block;font-size:10px;font-weight:800;color:#64748b;margin-bottom:3px;">K値 (変動幅)</label>
+              <input type="number" id="kFactorInput" class="num-input" style="width:100%;" value="32" step="1" min="1" max="128">
+            </div>
+            <div>
+              <label style="display:block;font-size:10px;font-weight:800;color:#64748b;margin-bottom:3px;">ゲーム差補正</label>
+              <select id="marginBonusSelect" class="select-input" style="width:100%;">
+                <option value="on" selected>あり (1+0.1×差)</option>
+                <option value="off">なし (勝敗のみ)</option>
+              </select>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <button type="button" id="btnRunCalc" class="btn btn-primary btn-full">⚡ 計算を実行する</button>
+    </section>
+
+    <!-- タブ2: ランキング -->
+    <section id="tab-rank" class="tab-panel">
+      <div class="card">
+        <div class="card-header">
+          <div>
+            <h2 class="card-title">👁️ 表示・非表示の選択</h2>
+            <p class="card-desc" id="visibilitySummaryText">全員表示中</p>
+          </div>
+          <button type="button" id="toggleVisPanelBtn" class="btn btn-soft-gray btn-sm">閉じる ▲</button>
+        </div>
+        <div id="visibilityDrawerBody">
+          <div class="btn-row" style="margin-bottom:8px;">
+            <button type="button" id="btnVisAll" class="btn btn-soft-teal btn-sm">全員表示</button>
+            <button type="button" id="btnVisActive" class="btn btn-soft-amber btn-sm">今回試合参加者のみ表示</button>
+            <button type="button" id="btnVisNone" class="btn btn-soft-gray btn-sm">全員非表示</button>
+          </div>
+          <div id="visibilityChipsWrap" class="chip-wrap"></div>
+        </div>
+      </div>
+
+      <div class="grid-3" style="margin-bottom:12px;">
+        <button type="button" id="btnSaveRates" class="btn btn-primary btn-sm">💾 レート保存</button>
+        <button type="button" id="btnCopyRankLine" class="btn btn-soft-teal btn-sm">📋 表示中をLINEコピー</button>
+        <button type="button" id="btnOpenEditModal" class="btn btn-soft-blue btn-sm">✏️ 手動編集</button>
+      </div>
+
+      <div id="rankingListContainer" class="rank-list"></div>
+    </section>
+
+    <!-- タブ3: 団体戦分け -->
+    <section id="tab-team" class="tab-panel">
+      <div class="card">
+        <div class="card-header">
+          <div>
+            <h2 class="card-title">👥 団体戦 参加メンバー選択</h2>
+            <p class="card-desc">最新レーティングを基準に2チームへ均等分割</p>
+          </div>
+          <div style="text-align:right;">
+            <span id="teamCountBadge" style="display:inline-block;padding:3px 9px;border-radius:999px;background:#0f766e;color:#fff;font-size:11px;font-weight:800;">0名選択中</span>
+            <div id="teamParityText" style="font-size:10px;font-weight:800;color:#64748b;margin-top:2px;">2名以上選択</div>
+          </div>
+        </div>
+
+        <div class="btn-row" style="margin-bottom:8px;">
+          <button type="button" id="btnTeamAll" class="btn btn-soft-teal btn-sm">全員選択</button>
+          <button type="button" id="btnTeamVis" class="btn btn-soft-blue btn-sm">ランキング表示中のみ</button>
+          <button type="button" id="btnTeamAct" class="btn btn-soft-amber btn-sm">今回試合参加者</button>
+          <button type="button" id="btnTeamNone" class="btn btn-soft-gray btn-sm">選択解除</button>
+        </div>
+
+        <div id="teamMemberGrid" class="member-select-grid"></div>
+
+        <div style="display:flex;gap:6px;margin-top:10px;padding-top:10px;border-top:1px solid #f1f5f9;">
+          <input type="text" id="guestNameInput" class="text-input" style="flex:1;min-width:0;" placeholder="ゲスト名を追加...">
+          <input type="number" id="guestRateInput" class="num-input" style="width:74px;text-align:center;" value="1500" step="10">
+          <button type="button" id="btnAddGuest" class="btn btn-dark btn-sm">+ 追加</button>
+        </div>
+      </div>
+
+      <div class="card">
+        <div class="card-header">
+          <h2 class="card-title">⚖️ 合計レート差の許容範囲</h2>
+          <div style="display:flex;align-items:center;gap:4px;">
+            <span style="font-weight:800;color:#64748b;">±</span>
+            <input type="number" id="toleranceNumInput" class="num-input" style="width:72px;text-align:center;border-color:#14b8a6;background:#f0fdfa;" value="50" min="0" max="2000" step="5">
+            <span style="font-size:11px;font-weight:800;color:#64748b;">pt</span>
+          </div>
+        </div>
+
+        <input type="range" id="toleranceSlider" style="width:100%;accent-color:#0f766e;margin-bottom:8px;" min="5" max="300" step="5" value="50">
+
+        <div class="btn-row" id="tolPresetRow">
+          <button type="button" data-tol="15" class="btn btn-soft-gray btn-sm" style="flex:1;">厳密 15</button>
+          <button type="button" data-tol="30" class="btn btn-soft-gray btn-sm" style="flex:1;">接戦 30</button>
+          <button type="button" data-tol="50" class="btn btn-soft-teal btn-sm" style="flex:1;">標準 50</button>
+          <button type="button" data-tol="100" class="btn btn-soft-gray btn-sm" style="flex:1;">広め 100</button>
+          <button type="button" data-tol="200" class="btn btn-soft-gray btn-sm" style="flex:1;">自由 200</button>
+        </div>
+
+        <div id="oddModeBox" class="odd-alert-box" style="display:none;">
+          <div style="display:flex;align-items:center;justify-content:space-between;gap:6px;margin-bottom:4px;">
+            <span style="font-size:11px;font-weight:900;color:#92400e;">⭐ 奇数人数：2回出場する人</span>
+            <select id="doublePlayerSelect" class="select-input" style="border-color:#f59e0b;background:#fff;max-width:58%;">
+              <option value="auto">自動選出 (合計レート差が最小)</option>
+            </select>
+          </div>
+          <p style="font-size:11px;color:#78350f;margin:0;">
+            両チームに重複しないよう、<strong>どちらか片方のチーム内だけで1名が2回出場</strong>（×2枠分として計算）して均等分けします。
+          </p>
+        </div>
+      </div>
+
+      <button type="button" id="btnRunTeamSplit" class="btn btn-primary btn-full" style="margin-bottom:12px;">🔀 均衡な2チームに分ける</button>
+      <div id="teamResultArea" style="display:none;"></div>
+    </section>
+
+    <!-- タブ4: 試合詳細 -->
+    <section id="tab-history" class="tab-panel">
+      <div class="card">
+        <div class="card-header" style="margin-bottom:0;">
+          <div>
+            <h2 class="card-title">🎾 試合詳細・レート変動ログ</h2>
+            <p class="card-desc" id="matchCountSummary">0試合</p>
+          </div>
+          <button type="button" id="matchSortOrderBtn" class="btn btn-soft-teal btn-sm">新しい順 ↓</button>
+        </div>
+      </div>
+      <div id="matchesListContainer"></div>
+    </section>
+
+    <!-- タブ5: 推移グラフ -->
+    <section id="tab-chart" class="tab-panel">
+      <div class="card">
+        <div class="card-header">
+          <div>
+            <h2 class="card-title">📈 プレイヤー別レート推移</h2>
+            <p class="card-desc">チップをタップしてグラフ表示メンバーを切り替え</p>
+          </div>
+        </div>
+        <div id="chartChipsWrap" class="chip-wrap" style="margin-bottom:12px;"></div>
+        <div class="chart-wrap">
+          <canvas id="eloCanvas"></canvas>
+        </div>
+      </div>
+    </section>
+
+  </main>
+
+  <!-- 下部固定ナビゲーション -->
+  <nav class="bottom-nav" id="bottomNav">
+    <button type="button" data-tab="tab-calc" class="nav-btn active">
+      <span class="nav-icon">✏️</span>
+      <span>入力・計算</span>
+    </button>
+    <button type="button" data-tab="tab-rank" class="nav-btn">
+      <span class="nav-icon">🏆</span>
+      <span>ランキング</span>
+    </button>
+    <button type="button" data-tab="tab-team" class="nav-btn">
+      <span class="nav-icon">👥</span>
+      <span>団体戦分け</span>
+    </button>
+    <button type="button" data-tab="tab-history" class="nav-btn">
+      <span class="nav-icon">📋</span>
+      <span>試合詳細</span>
+    </button>
+    <button type="button" data-tab="tab-chart" class="nav-btn">
+      <span class="nav-icon">📈</span>
+      <span>推移グラフ</span>
+    </button>
+  </nav>
+
+  <!-- 手動レート編集モーダル -->
+  <div id="editModal" class="modal-backdrop">
+    <div class="modal-box">
+      <div class="card-header">
+        <h3 class="card-title">✏️ 保存レート手動編集</h3>
+        <button type="button" id="btnCloseEditModal" class="btn btn-soft-gray btn-sm">✕</button>
+      </div>
+      <div style="display:flex;gap:6px;margin-bottom:10px;">
+        <input type="text" id="newMemberNameInput" class="text-input" style="flex:1;" placeholder="新規メンバー名">
+        <input type="number" id="newMemberRateInput" class="num-input" style="width:78px;text-align:center;" value="1500">
+        <button type="button" id="btnAddManualMember" class="btn btn-soft-teal btn-sm">追加</button>
+      </div>
+      <div id="editModalList" style="display:flex;flex-direction:column;gap:6px;max-height:45vh;overflow-y:auto;margin-bottom:12px;"></div>
+      <div class="grid-2">
+        <button type="button" id="btnResetSavedRates" class="btn btn-soft-red">全データ初期化</button>
+        <button type="button" id="btnCommitEditRates" class="btn btn-primary">変更を保存</button>
+      </div>
+    </div>
+  </div>
+
+  <div id="toastBox" class="toast"></div>
+
+  <script>
+    (function () {
+      'use strict';
+
+      var STORAGE_KEYS = {
+        RATES: 'kanie_elo_rates_v4',
+        HIDDEN: 'kanie_elo_hidden_v4',
+        SETTINGS: 'kanie_elo_settings_v4',
+        LAST_INPUT: 'kanie_elo_input_v4'
+      };
+
+      var SAMPLE_LINES = [
+        '2026/3/28(土)',
+        'A： みくちゃん & トモアキ VS ビア長 & レント(0 - 3)',
+        'A： 大弓 & 篤郎 VS みくちゃん & 煌己(3 - 1)',
+        'A： トモアキ & ビア長 VS レント & 大弓(2 - 3)',
+        'A： みくちゃん & 篤郎 VS ビア長 & 煌己(3 - 1)',
+        'A： トモアキ & レント VS 大弓 & 煌己(3 - 0)',
+        'A： ビア長 & 篤郎 VS みくちゃん & レント(3 - 0)',
+        'A： トモアキ & 大弓 VS 煌己 & 篤郎(1 - 3)',
+        'A： みくちゃん & ビア長 VS レント & 煌己(3 - 2)',
+        'A： トモアキ & 篤郎 VS みくちゃん & 大弓(3 - 0)',
+        'A： ビア長 & 大弓 VS レント & 篤郎(1 - 3)',
+        'A： トモアキ & 煌己 VS みくちゃん & ビア長(3 - 1)',
+        'A： レント & 大弓 VS 煌己 & 篤郎(0 - 3)',
+        'A： トモアキ & 煌己 VS 大弓 & 篤郎(0 - 3)',
+        '2026/3/29(日)',
+        'A： みくちゃん & トモアキ VS ビア長 & 煌己(2 - 3)',
+        'A： みくちゃん & 横山 VS ビア長 & トモアキ(0 - 3)',
+        'A： みくちゃん & 煌己 VS ビア長 & 横山(3 - 1)',
+        'A： トモアキ & 煌己 VS みくちゃん & ビア長(0 - 3)',
+        'A： トモアキ & 横山 VS みくちゃん & 煌己(0 - 3)',
+        'A： 煌己 & 横山 VS ビア長 & トモアキ(2 - 3)',
+        '2026/4/11(土)',
+        'A： いくちゃん & みくちゃん VS ゆきこ & ともこ(7 - 4)',
+        'A： Shigeki & 煌己 VS トモアキ & ビア長(8 - 10)',
+        'A： Shigeki & 大弓 VS トモアキ & 角南(7 - 4)',
+        'A： いくちゃん & ゆきこ VS みくちゃん & ともこ(4 - 7)',
+        'A： ビア長 & 煌己 VS 大弓 & 角南(7 - 2)',
+        'A： いくちゃん & ともこ VS みくちゃん & ゆきこ(2 - 7)',
+        'A： Shigeki & トモアキ VS ビア長 & 大弓(3 - 7)',
+        'A： いくちゃん & 煌己 VS Shigeki & みくちゃん(8 - 10)',
+        'A： ゆきこ & ビア長 VS トモアキ & ともこ(10 - 8)',
+        'A： いくちゃん & 大弓 VS みくちゃん & 煌己(4 - 7)',
+        'A： Shigeki & ゆきこ VS ビア長 & ともこ(5 - 7)',
+        'A： いくちゃん & トモアキ VS 大弓 & 煌己(2 - 7)',
+        'A： みくちゃん & ビア長 VS Shigeki & ともこ(7 - 1)',
+        'A： ゆきこ & 煌己 VS みくちゃん & トモアキ(7 - 9)',
+        'B： 大弓 & ともこ VS Shigeki & いくちゃん(7 - 4)',
+        '2026/4/12(日)',
+        'A： みくちゃん & トモアキ VS ビア長 & 煌己(1 - 3)',
+        'A： Shigeki & ゆきこ VS いくちゃん & やっさん(3 - 0)',
+        'A： みくちゃん & 煌己 VS トモアキ & ビア長(0 - 3)',
+        'A： Shigeki & 横山 VS いくちゃん & ゆきこ(3 - 1)',
+        'A： トモアキ & 煌己 VS みくちゃん & ビア長(3 - 1)',
+        'A： Shigeki & やっさん VS いくちゃん & 横山(3 - 1)',
+        'A： やっさん & ゆきこ VS Shigeki & いくちゃん(3 - 0)',
+        'A： やっさん & 横山 VS いくちゃん & ゆきこ(3 - 0)',
+        'A： みくちゃん & トモアキ VS ビア長 & 煌己(2 - 3)',
+        'A： みくちゃん & ビア長 VS トモアキ & 煌己(3 - 0)',
+        'A： やっさん & トモアキ VS Shigeki & ビア長(1 - 3)',
+        'A： みくちゃん & ゆきこ VS いくちゃん & 横山(3 - 0)',
+        'A： Shigeki & トモアキ VS やっさん & ビア長(2 - 3)',
+        'A： いくちゃん & みくちゃん VS ゆきこ & トモアキ(0 - 3)',
+        '2026/4/19(日)',
+        'A： Shigeki & いくちゃん VS やっさん & 横山(3 - 2)',
+        'A： みくちゃん & トモアキ VS ビア長 & 篤郎(0 - 3)',
+        'A： Shigeki & ゆきこ VS いくちゃん & やっさん(3 - 0)',
+        'A： みくちゃん & レント VS トモアキ & ビア長(3 - 1)',
+        'A： Shigeki & 横山 VS いくちゃん & ゆきこ(3 - 0)',
+        'A： みくちゃん & 篤郎 VS トモアキ & レント(3 - 2)',
+        'A： ビア長 & レント VS トモアキ & 篤郎(3 - 1)',
+        'A： みくちゃん & ビア長 VS 篤郎 & レント(3 - 1)',
+        'A： Shigeki & いくちゃん VS 横山 & ゆきこ(3 - 2)',
+        'A： みくちゃん & トモアキ VS ビア長 & レント(0 - 3)',
+        'A： Shigeki & ゆきこ VS いくちゃん & 横山(3 - 2)',
+        'A： トモアキ & 篤郎 VS みくちゃん & ビア長(3 - 1)',
+        'A： みくちゃん & レント VS ビア長 & 篤郎(2 - 3)',
+        'A： 篤郎 & レント VS トモアキ & ビア長(0 - 3)',
+        'A： みくちゃん & ゆきこ VS トモアキ & レント(0 - 3)',
+        'A： ビア長 & ゆきこ VS みくちゃん & 篤郎(3 - 0)',
+        'A： トモアキ & ゆきこ VS ビア長 & レント(0 - 3)',
+        'A： ゆきこ & レント VS みくちゃん & トモアキ(1 - 3)',
+        'A： ビア長 & ゆきこ VS トモアキ & レント(1 - 3)',
+        'A： トモアキ & ビア長 VS みくちゃん & レント(2 - 3)',
+        'A： みくちゃん & ビア長 VS トモアキ & レント(3 - 1)',
+        'A： ビア長 & レント VS みくちゃん & トモアキ(3 - 1)',
+        '2026/4/25(土)',
+        'A： みくちゃん & トモアキ VS ビア長 & 煌己(2 - 3)',
+        'A： みくちゃん & 角南 VS トモアキ & ビア長(0 - 3)',
+        'A： みくちゃん & 煌己 VS トモアキ & 角南(3 - 2)',
+        'A： ゆきこ & ビア長 VS 角南 & レント(0 - 3)',
+        'A： ゆきこ & 煌己 VS みくちゃん & レント(0 - 3)',
+        'A： ゆきこ & トモアキ VS ビア長 & レント(0 - 3)',
+        'A： みくちゃん & ビア長 VS 煌己 & レント(3 - 0)',
+        'A： トモアキ & レント VS ビア長 & 角南(1 - 3)',
+        'A： みくちゃん & ゆきこ VS 煌己 & レント(0 - 3)',
+        'A： ゆきこ & レント VS みくちゃん & トモアキ(2 - 3)',
+        '2026/4/29(水)',
+        'A： Shigeki & いくちゃん VS ゆきこ & ビア長(7 - 4)',
+        'A： 横山 & 角南 VS 野田 & 太田(6 - 8)',
+        'A： Shigeki & ゆきこ VS ビア長 & 横山(3 - 7)',
+        'A： 角南 & 野田 VS ゆきこ & 太田(7 - 3)',
+        'A： Shigeki & 角南 VS ビア長 & 野田(0 - 7)',
+        'A： 横山 & 太田 VS ゆきこ & 角南(8 - 6)',
+        'A： Shigeki & 野田 VS ビア長 & 太田(5 - 7)',
+        'A： ゆきこ & 野田 VS Shigeki & 横山(6 - 8)',
+        'A： Shigeki & 太田 VS ビア長 & 野田(6 - 8)',
+        'A： Shigeki & ビア長 VS 野田 & 太田(10 - 8)',
+        'A： ビア長 & 太田 VS Shigeki & 野田(5 - 7)',
+        'A： ゆきこ & 太田 VS Shigeki & ビア長(5 - 7)',
+        'A： ゆきこ & 野田 VS Shigeki & 太田(1 - 7)',
+        'A： ゆきこ & ビア長 VS 野田 & 太田(3 - 7)',
+        'A： Shigeki & ゆきこ VS ビア長 & 野田(3 - 7)',
+        'A： ゆきこ & 太田 VS Shigeki & ビア長(7 - 1)',
+        'A： ビア長 & 太田 VS Shigeki & 野田(0 - 3)',
+        'A： ビア長 & みくちゃん VS 太田 & トモアキ(7 - 1)',
+        'A： 野田 & みくちゃん VS Shigeki & トモアキ(7 - 5)',
+        'A： ゆきこ & みくちゃん VS ビア長 & トモアキ(4 - 7)',
+        'A： 野田 & トモアキ VS 太田 & みくちゃん(5 - 7)',
+        'A： Shigeki & みくちゃん VS ゆきこ & トモアキ(7 - 4)',
+        'A： ビア長 & みくちゃん VS 野田 & トモアキ(7 - 4)',
+        'A： ゆきこ & みくちゃん VS 太田 & トモアキ(4 - 7)',
+        'A： ビア長 & トモアキ VS 野田 & みくちゃん(7 - 3)',
+        'A： 太田 & みくちゃん VS ビア長 & トモアキ(3 - 7)',
+        '2026/5/2(土)',
+        'A： Shigeki & ゆきこ VS ビア長 & 大弓(0 - 3)',
+        'A： 煌己 & 角南 VS ビア長 & もも(3 - 1)',
+        'A： 大弓 & 篤郎 VS ゆきこ & 煌己(3 - 2)',
+        'A： 角南 & もも VS ゆきこ & ビア長(0 - 3)',
+        'A： 大弓 & 煌己 VS 篤郎 & 角南(2 - 3)',
+        'A： 篤郎 & もも VS ゆきこ & 大弓(3 - 2)',
+        'A： ビア長 & 角南 VS 煌己 & 篤郎(2 - 3)',
+        'A： 大弓 & もも VS ゆきこ & 角南(2 - 3)',
+        '2026/5/3(日)',
+        'A： Shigeki & ビア長 VS レント & 野田(5 - 7)',
+        'A： いくちゃん & やっさん VS ゆきこ & 横山(7 - 4)',
+        'A： 菅沼 & 加藤 VS いくちゃん & もも(7 - 2)',
+        'A： Shigeki & 煌己 VS ビア長 & レント(2 - 7)',
+        'A： やっさん & 菅沼 VS ゆきこ & 加藤(5 - 7)',
+        'A： Shigeki & 野田 VS ビア長 & 煌己(5 - 7)',
+        'A： いくちゃん & 横山 VS 菅沼 & もも(7 - 4)',
+        'A： やっさん & 加藤 VS ゆきこ & もも(1 - 7)',
+        'A： レント & 煌己 VS ビア長 & 野田(7 - 4)',
+        'A： 横山 & 菅沼 VS いくちゃん & ゆきこ(4 - 7)',
+        'A： Shigeki & レント VS 野田 & 煌己(7 - 4)',
+        'A： やっさん & もも VS 横山 & 加藤(7 - 3)',
+        'A： ゆきこ & 菅沼 VS いくちゃん & 加藤(7 - 5)',
+        'A： Shigeki & ビア長 VS レント & 煌己(7 - 5)',
+        'A： ビア長 & 野田 VS Shigeki & レント(5 - 7)',
+        'A： Shigeki & 煌己 VS レント & 野田(2 - 7)',
+        'A： 野田 & 煌己 VS ビア長 & レント(3 - 7)',
+        'A： Shigeki & 野田 VS ビア長 & レント(4 - 7)',
+        'A： いくちゃん & 加藤 VS やっさん & 横山(7 - 2)',
+        'A： ゆきこ & ビア長 VS Shigeki & 野田(7 - 5)',
+        'A： ゆきこ & レント VS Shigeki & ビア長(5 - 7)',
+        'A： やっさん & もも VS いくちゃん & 横山(7 - 4)',
+        'A： いくちゃん & やっさん VS 横山 & もも(8 - 6)',
+        'A： Shigeki & ゆきこ VS ビア長 & レント(1 - 7)',
+        'A： Shigeki & 野田 VS ゆきこ & ビア長(4 - 7)',
+        'A： やっさん & 野田 VS Shigeki & レント(3 - 7)',
+        'A： やっさん & ゆきこ VS ビア長 & 野田(4 - 7)',
+        'A： Shigeki & やっさん VS ゆきこ & レント(1 - 7)',
+        'A： レント & 野田 VS Shigeki & ビア長(7 - 1)',
+        'A： やっさん & ビア長 VS ゆきこ & 野田(4 - 7)',
+        'A： やっさん & レント VS Shigeki & ゆきこ(5 - 7)',
+        'A： ビア長 & レント VS やっさん & 野田(7 - 4)',
+        'A： ゆきこ & 野田 VS Shigeki & レント(5 - 7)',
+        'A： Shigeki & ビア長 VS やっさん & ゆきこ(7 - 1)',
+        '2026/5/10(日)',
+        'A： Shigeki & みくちゃん VS ビア長 & トモアキ(0 - 4)',
+        'A： いくちゃん & もも VS やっさん & ゆきこ(2 - 3)',
+        'A： いくちゃん & 横山 VS もも & やっさん(1 - 3)',
+        'A： Shigeki & ビア長 VS みくちゃん & トモアキ(4 - 2)',
+        'A： いくちゃん & ゆきこ VS もも & 横山(3 - 1)',
+        'A： Shigeki & トモアキ VS みくちゃん & ビア長(0 - 4)',
+        'A： やっさん & 横山 VS もも & ゆきこ(3 - 2)',
+        'A： Shigeki & みくちゃん VS ビア長 & トモアキ(1 - 4)',
+        'A： Shigeki & ビア長 VS みくちゃん & トモアキ(3 - 2)',
+        'A： Shigeki & トモアキ VS みくちゃん & ビア長(0 - 3)',
+        'A： ゆきこ & 横山 VS もも & やっさん(0 - 3)',
+        'A： いくちゃん & ゆきこ VS もも & やっさん(0 - 3)',
+        'A： やっさん & ビア長 VS みくちゃん & トモアキ(3 - 1)',
+        'A： Shigeki & いくちゃん VS もも & ゆきこ(3 - 0)',
+        'A： やっさん & トモアキ VS みくちゃん & ビア長(0 - 3)',
+        'A： Shigeki & ゆきこ VS いくちゃん & もも(3 - 2)',
+        '2026/5/16(土)',
+        'A： ゆきこ & ビア長 VS レント & 大弓(7 - 6)',
+        'A： ゆきこ & 大弓 VS ビア長 & レント(0 - 4)',
+        '2026/5/23(土)',
+        'A： みくちゃん & ゆきこ VS トモアキ & ビア長(0 - 3)',
+        'A： みくちゃん & レント VS トモアキ & 太田(3 - 2)',
+        'A： ゆきこ & ビア長 VS レント & 太田(1 - 3)',
+        'A： みくちゃん & ビア長 VS ゆきこ & トモアキ(3 - 2)',
+        '2026/5/24(日)',
+        'A： みくちゃん & トモアキ VS ビア長 & Shigeki(2 - 3)',
+        'A： やっさん & いくちゃん VS もも & 横山(1 - 3)',
+        'A： みくちゃん & ビア長 VS トモアキ & Shigeki(3 - 2)',
+        'A： やっさん & ギャレ VS いくちゃん & もも(2 - 3)',
+        'A： やっさん & 横山 VS いくちゃん & ギャレ(3 - 2)',
+        'A： みくちゃん & Shigeki VS トモアキ & ビア長(0 - 3)',
+        'A： もも & ギャレ VS いくちゃん & 横山(0 - 3)',
+        'A： みくちゃん & トモアキ VS ビア長 & Shigeki(3 - 2)',
+        'A： みくちゃん & ビア長 VS トモアキ & Shigeki(3 - 1)',
+        'A： みくちゃん & Shigeki VS トモアキ & ビア長(1 - 3)',
+        'A： Shigeki & 横山 VS やっさん & ギャレ(3 - 0)',
+        'A： Shigeki & いくちゃん VS 横山 & ギャレ(3 - 0)',
+        'A： やっさん & Shigeki VS いくちゃん & ギャレ(3 - 0)',
+        'A： みくちゃん & もも VS トモアキ & ビア長(0 - 3)',
+        'A： トモアキ & もも VS みくちゃん & ビア長(0 - 3)',
+        'A： ビア長 & もも VS みくちゃん & トモアキ(3 - 1)',
+        'A： Shigeki & いくちゃん VS やっさん & 横山(3 - 1)',
+        'A： ビア長 & もも VS みくちゃん & トモアキ(1 - 3)',
+        '2026/5/30(土)',
+        'A： みくちゃん & トモアキ VS ビア長 & 大弓(1 - 3)',
+        'A： みくちゃん & 野田 VS トモアキ & ビア長(3 - 1)',
+        'A： みくちゃん & 大弓 VS トモアキ & 野田(0 - 3)',
+        'A： トモアキ & ゆきこ VS ビア長 & 野田(0 - 3)',
+        'A： 大弓 & 野田 VS みくちゃん & ビア長(3 - 0)',
+        'A： トモアキ & 大弓 VS みくちゃん & ゆきこ(3 - 0)',
+        'A： ビア長 & ゆきこ VS トモアキ & 野田(1 - 3)',
+        'A： 大弓 & ゆきこ VS みくちゃん & 野田(1 - 3)',
+        'A： 野田 & ゆきこ VS トモアキ & ビア長(0 - 3)',
+        'A： トモアキ & レント VS ビア長 & 大弓(0 - 3)',
+        'A： ビア長 & レント VS 野田 & ゆきこ(3 - 0)',
+        'A： 野田 & レント VS トモアキ & 大弓(3 - 0)',
+        'A： 大弓 & レント VS ビア長 & ゆきこ(3 - 0)',
+        'A： ゆきこ & レント VS ビア長 & 野田(3 - 1)',
+        'A： 大弓 & 野田 VS トモアキ & ゆきこ(3 - 1)',
+        'A： ビア長 & レント VS トモアキ & 野田(2 - 3)',
+        '2026/5/31(日)',
+        'A： トモアキ & ビア長 VS レント & Shigeki(3 - 2)',
+        'A： いくちゃん & やっさん VS ゆきこ & 横山(0 - 3)',
+        'A： トモアキ & レント VS ビア長 & Shigeki(3 - 0)',
+        'A： トモアキ & Shigeki VS ビア長 & レント(0 - 3)',
+        'A： いくちゃん & 横山 VS Shigeki & やっさん(1 - 3)',
+        'A： トモアキ & やっさん VS ビア長 & いくちゃん(3 - 2)',
+        'A： ビア長 & 横山 VS Shigeki & いくちゃん(3 - 0)',
+        'A： トモアキ & 横山 VS ビア長 & やっさん(1 - 3)',
+        'A： トモアキ & いくちゃん VS Shigeki & 横山(1 - 3)',
+        'A： やっさん & 篤郎 VS ビア長 & Shigeki(2 - 3)',
+        'A： トモアキ & 横山 VS いくちゃん & やっさん(3 - 2)',
+        'A： いくちゃん & 篤郎 VS トモアキ & Shigeki(3 - 1)',
+        'A： トモアキ & 篤郎 VS Shigeki & やっさん(3 - 0)',
+        'A： Shigeki & 篤郎 VS トモアキ & いくちゃん(3 - 1)',
+        'A： いくちゃん & 篤郎 VS トモアキ & やっさん(2 - 3)',
+        'A： やっさん & 篤郎 VS Shigeki & いくちゃん(3 - 0)',
+        'A： Shigeki & 篤郎 VS トモアキ & やっさん(3 - 2)',
+        '2026/6/6(土)',
+        'A： トモアキ & ビア長 VS レント & 大弓(1 - 3)',
+        'A： トモアキ & ゆきこ VS ビア長 & レント(0 - 3)',
+        'A： トモアキ & 大弓 VS ビア長 & ゆきこ(3 - 1)',
+        'A： レント & ゆきこ VS ビア長 & 大弓(2 - 3)',
+        'A： トモアキ & レント VS 大弓 & ゆきこ(3 - 1)',
+        'A： トモアキ & レント VS ビア長 & 大弓(2 - 3)',
+        'A： 大弓 & ゆきこ VS トモアキ & ビア長(1 - 3)',
+        'A： ビア長 & ゆきこ VS トモアキ & 大弓(1 - 3)',
+        '2026/6/13(土)',
+        'A： みくちゃん & ビア長 VS レント & トモアキ(3 - 0)',
+        'A： みくちゃん & 大弓 VS レント & 煌己(1 - 3)',
+        'A： ビア長 & トモアキ VS 大弓 & 煌己(3 - 2)',
+        'A： みくちゃん & トモアキ VS ビア長 & レント(0 - 3)',
+        'A： みくちゃん & 煌己 VS レント & 大弓(1 - 3)',
+        'A： ビア長 & 大弓 VS トモアキ & 煌己(3 - 0)',
+        'A： ビア長 & 煌己 VS みくちゃん & レント(3 - 1)',
+        'A： トモアキ & 大弓 VS みくちゃん & レント(3 - 1)',
+        'A： トモアキ & 大弓 VS ビア長 & 煌己(1 - 3)',
+        'A： みくちゃん & ビア長 VS 大弓 & 煌己(3 - 0)',
+        'A： レント & 煌己 VS ビア長 & トモアキ(3 - 1)',
+        'A： みくちゃん & トモアキ VS レント & 大弓(1 - 3)',
+        'A： みくちゃん & 大弓 VS ビア長 & レント(0 - 3)',
+        'A： みくちゃん & 煌己 VS レント & トモアキ(0 - 3)',
+        'A： ビア長 & 大弓 VS トモアキ & 煌己(3 - 2)',
+        '2026/6/14(日)',
+        'A： Shigeki & みくちゃん VS トモアキ & ビア長(0 - 3)',
+        'A： 太田 & いくちゃん VS やっさん & 横山(0 - 3)',
+        'A： Shigeki & レント VS トモアキ & 煌己(3 - 2)',
+        'A： 太田 & 庄井 VS やっさん & さとみ(3 - 0)',
+        'A： みくちゃん & ビア長 VS レント & 煌己(1 - 3)',
+        'A： いくちゃん & 横山 VS 庄井 & さとみ(1 - 3)',
+        'A： Shigeki & トモアキ VS みくちゃん & レント(2 - 3)',
+        'A： 太田 & やっさん VS いくちゃん & 庄井(3 - 0)',
+        'A： Shigeki & ビア長 VS みくちゃん & 煌己(3 - 1)',
+        'A： 太田 & 横山 VS いくちゃん & さとみ(3 - 0)',
+        'A： トモアキ & レント VS ビア長 & 煌己(0 - 3)',
+        'A： やっさん & 庄井 VS 横山 & さとみ(2 - 3)',
+        'A： Shigeki & 煌己 VS みくちゃん & トモアキ(1 - 3)',
+        'A： 太田 & さとみ VS いくちゃん & やっさん(3 - 0)',
+        'A： ビア長 & レント VS Shigeki & みくちゃん(3 - 1)',
+        'A： トモアキ & ビア長 VS レント & 煌己(2 - 3)',
+        'A： 横山 & さとみ VS 太田 & いくちゃん(1 - 3)',
+        'A： みくちゃん & トモアキ VS ビア長 & レント(1 - 3)',
+        'A： 太田 & やっさん VS いくちゃん & 横山(3 - 1)',
+        'A： トモアキ & 煌己 VS みくちゃん & ビア長(3 - 0)',
+        'A： 太田 & 横山 VS いくちゃん & やっさん(3 - 1)',
+        'A： ビア長 & 煌己 VS みくちゃん & レント(3 - 0)',
+        'A： やっさん & 横山 VS 太田 & いくちゃん(1 - 3)',
+        'A： トモアキ & やっさん VS ビア長 & いくちゃん(3 - 0)',
+        'A： レント & やっさん VS 煌己 & いくちゃん(3 - 0)',
+        'A： トモアキ & やっさん VS レント & いくちゃん(3 - 1)',
+        'A： みくちゃん & トモアキ VS レント & 煌己(1 - 3)',
+        '2026/6/27(土)',
+        'A： トモアキ & ビア長 VS 煌己 & ゆきこ(4 - 0)',
+        'A： トモアキ & 煌己 VS ビア長 & ゆきこ(6 - 2)',
+        'A： トモアキ & ゆきこ VS ビア長 & 煌己(0 - 4)',
+        'A： トモアキ & 煌己 VS ビア長 & ゆきこ(3 - 4)',
+        '2026/7/5(日)',
+        'A： Shigeki & 横山 VS みくちゃん & トモアキ(1 - 3)',
+        'A： みくちゃん & いくちゃん VS やっさん & 横山(3 - 1)',
+        'A： Shigeki & ビア長 VS みくちゃん & トモアキ(0 - 3)',
+        'A： やっさん & いくちゃん VS Shigeki & 横山(1 - 3)',
+        'A： トモアキ & ビア長 VS Shigeki & みくちゃん(3 - 2)',
+        'A： やっさん & いくちゃん VS みくちゃん & 横山(0 - 3)',
+        'A： みくちゃん & ビア長 VS Shigeki & トモアキ(3 - 1)',
+        'A： ビア長 & やっさん VS 横山 & いくちゃん(3 - 1)',
+        'A： トモアキ & ビア長 VS Shigeki & みくちゃん(3 - 1)',
+        'A： Shigeki & いくちゃん VS やっさん & 横山(1 - 3)',
+        'A： みくちゃん & ビア長 VS Shigeki & トモアキ(3 - 1)',
+        'A： ビア長 & 横山 VS トモアキ & いくちゃん(1 - 3)',
+        'A： Shigeki & ビア長 VS みくちゃん & トモアキ(3 - 2)',
+        '2026/7/11(土)',
+        'A： ビア長 & 大弓 VS 煌己 & 角南(3 - 0)',
+        'A： ビア長 & ましろ VS 煌己 & ゆきこ(3 - 1)',
+        'A： 大弓 & 角南 VS ビア長 & 煌己(0 - 3)',
+        'A： 大弓 & ゆきこ VS ビア長 & 角南(0 - 3)',
+        'A： 煌己 & ゆきこ VS 大弓 & 角南(0 - 3)',
+        'A： ビア長 & ゆきこ VS 煌己 & 角南(1 - 3)',
+        'A： ビア長 & 角南 VS 大弓 & 煌己(3 - 2)',
+        'A： 煌己 & 角南 VS 大弓 & ゆきこ(3 - 1)',
+        'A： ビア長 & ゆきこ VS 大弓 & 煌己(2 - 3)',
+        'A： ビア長 & 煌己 VS 大弓 & 角南(3 - 1)',
+        '2026/7/12(日)',
+        'A： Shigeki & ビア長 VS 野田 & ゆきこ(3 - 1)',
+        'A： やっさん & 横山 VS Shigeki & いくちゃん(0 - 3)',
+        'A： ビア長 & ゆきこ VS Shigeki & 野田(2 - 3)',
+        'A： いくちゃん & やっさん VS ゆきこ & 横山(3 - 1)',
+        'A： 野田 & やっさん VS Shigeki & ビア長(3 - 1)',
+        'A： いくちゃん & 横山 VS やっさん & ゆきこ(2 - 3)',
+        'A： いくちゃん & ゆきこ VS やっさん & 横山(1 - 3)',
+        'A： ビア長 & やっさん VS 野田 & ゆきこ(2 - 3)',
+        'A： ビア長 & 横山 VS 野田 & いくちゃん(3 - 1)',
+        '2026/7/18(土)',
+        'A： みくちゃん & トモアキ VS ビア長 & レント(3 - 7)',
+        'A： 煌己 & 篤郎 VS ゆきこ & しょうた(7 - 5)',
+        'A： みくちゃん & 煌己 VS トモアキ & ビア長(3 - 7)',
+        'A： レント & 篤郎 VS 煌己 & しょうた(3 - 7)',
+        'A： ゆきこ & Shigeki VS ビア長 & いくちゃん(3 - 7)',
+        'A： みくちゃん & しょうた VS トモアキ & 篤郎(7 - 4)',
+        'A： Shigeki & いくちゃん VS レント & ゆきこ(4 - 7)',
+        'A： ビア長 & 篤郎 VS トモアキ & 煌己(10 - 8)',
+        'A： みくちゃん & Shigeki VS しょうた & いくちゃん(7 - 5)',
+        'A： トモアキ & ゆきこ VS レント & いくちゃん(7 - 4)',
+        'A： ビア長 & 煌己 VS 篤郎 & しょうた(7 - 2)',
+        'A： 煌己 & いくちゃん VS ゆきこ & Shigeki(7 - 4)',
+        'A： みくちゃん & ビア長 VS レント & しょうた(2 - 7)',
+        'A： レント & 煌己 VS トモアキ & しょうた(7 - 3)',
+        'A： みくちゃん & 篤郎 VS ビア長 & ゆきこ(7 - 5)',
+        'A： トモアキ & レント VS しょうた & Shigeki(6 - 8)',
+        '2026/7/19(日)',
+        'A： しょうた & トモアキ VS ビア長 & レント(3 - 2)',
+        'A： Shigeki & みくちゃん VS いくちゃん & やっさん(3 - 0)',
+        'A： Shigeki & ゆきこ VS いくちゃん & さやか(3 - 0)',
+        'A： しょうた & 煌己 VS トモアキ & ビア長(0 - 3)',
+        'A： みくちゃん & やっさん VS ゆきこ & さやか(3 - 1)',
+        'A： しょうた & レント VS トモアキ & 煌己(3 - 0)',
+        'A： Shigeki & いくちゃん VS みくちゃん & ゆきこ(2 - 3)',
+        'A： ビア長 & 煌己 VS トモアキ & レント(0 - 3)',
+        'A： Shigeki & やっさん VS みくちゃん & さやか(3 - 2)',
+        'A： しょうた & ビア長 VS レント & 煌己(3 - 2)',
+        'A： やっさん & ゆきこ VS みくちゃん & いくちゃん(3 - 1)',
+        'A： いくちゃん & ゆきこ VS Shigeki & やっさん(1 - 3)',
+        'A： しょうた & トモアキ VS ビア長 & 煌己(3 - 1)',
+        'A： Shigeki & ゆきこ VS みくちゃん & やっさん(0 - 3)',
+        'A： トモアキ & レント VS しょうた & ビア長(1 - 3)',
+        'A： しょうた & 煌己 VS ビア長 & レント(3 - 1)',
+        'A： みくちゃん & トモアキ VS 煌己 & いくちゃん(3 - 1)',
+        'A： みくちゃん & ビア長 VS トモアキ & ゆきこ(3 - 2)',
+        'A： 煌己 & ゆきこ VS Shigeki & いくちゃん(1 - 3)',
+        'A： 煌己 & いくちゃん VS Shigeki & ゆきこ(2 - 3)',
+        'A： トモアキ & ビア長 VS レント & 煌己(1 - 3)',
+        '2026/7/25(土)',
+        'A： トモアキ & ビア長 VS 角南 & Shigeki(3 - 0)',
+        'A： いくちゃん & みくちゃん VS トモアキ & ゆきこ(1 - 3)',
+        'A： ビア長 & 角南 VS Shigeki & みくちゃん(2 - 3)',
+        'A： トモアキ & いくちゃん VS ビア長 & ゆきこ(2 - 3)',
+        '2026/7/26(日)',
+        'A： トモアキ & ビア長 VS 大弓 & みくちゃん(3 - 0)',
+        'A： Shigeki & いくちゃん VS ゆきこ & 横山(2 - 3)',
+        'A： Shigeki & 菅沼 VS いくちゃん & ゆきこ(3 - 0)',
+        'A： トモアキ & 大弓 VS ビア長 & みくちゃん(1 - 3)',
+        'A： Shigeki & 横山 VS いくちゃん & 菅沼(3 - 1)',
+        'A： トモアキ & みくちゃん VS ビア長 & 大弓(1 - 3)',
+        'A： Shigeki & ゆきこ VS いくちゃん & 横山(3 - 0)',
+        'A： トモアキ & ビア長 VS 大弓 & みくちゃん(3 - 2)',
+        'A： Shigeki & 横山 VS いくちゃん & ゆきこ(3 - 2)',
+        'A： トモアキ & 大弓 VS ビア長 & みくちゃん(3 - 2)',
+        'A： ゆきこ & 横山 VS Shigeki & いくちゃん(2 - 3)',
+        'A： トモアキ & みくちゃん VS ビア長 & 大弓(0 - 3)',
+        'A： トモアキ & Shigeki VS ビア長 & 大弓(3 - 1)',
+        'A： ビア長 & みくちゃん VS トモアキ & 大弓(3 - 2)',
+        '2026/8/1(土)',
+        'A： トモアキ & レント VS 煌己 & 篤郎(1 - 3)',
+        'A： ビア長 & 大弓 VS いくちゃん & みくちゃん(3 - 0)',
+        'A： トモアキ & イザキ VS レント & 煌己(0 - 3)',
+        'A： ビア長 & ゆきこ VS 大弓 & いくちゃん(3 - 1)',
+        'A： トモアキ & 篤郎 VS レント & イザキ(3 - 0)',
+        'A： ビア長 & みくちゃん VS 大弓 & ゆきこ(3 - 1)',
+        'A： 煌己 & イザキ VS レント & 篤郎(1 - 3)',
+        'A： いくちゃん & ゆきこ VS 大弓 & みくちゃん(0 - 3)',
+        'A： トモアキ & 野田 VS 篤郎 & イザキ(3 - 2)',
+        'A： レント & 野田 VS トモアキ & 煌己(3 - 1)',
+        'A： ビア長 & いくちゃん VS みくちゃん & ゆきこ(3 - 2)',
+        'A： 煌己 & 野田 VS 大弓 & 篤郎(1 - 3)',
+        'A： ビア長 & レント VS 大弓 & 野田(3 - 0)',
+        'A： ビア長 & 煌己 VS 篤郎 & 野田(1 - 3)',
+        'A： レント & 大弓 VS ビア長 & 野田(2 - 3)',
+        'A： ビア長 & 篤郎 VS 大弓 & 煌己(3 - 2)',
+        'A： いくちゃん & みくちゃん VS ゆきこ & イザキ(2 - 3)',
+        'A： みくちゃん & ゆきこ VS トモアキ & いくちゃん(3 - 1)',
+        'A： トモアキ & 煌己 VS 篤郎 & みくちゃん(3 - 1)',
+        '2026/8/8(土)',
+        'A： ビア長 & 大弓 VS 煌己 & 角南(3 - 1)',
+        'A： 野田 & ゆきこ VS ビア長 & 澤井(3 - 0)',
+        'A： 煌己 & 野田 VS 大弓 & 角南(3 - 2)',
+        'A： ビア長 & 太田 VS ゆきこ & 澤井(3 - 1)',
+        'A： 大弓 & 煌己 VS 角南 & 野田(1 - 3)',
+        'A： 大弓 & 太田 VS ビア長 & ゆきこ(3 - 1)',
+        'A： ビア長 & 煌己 VS 角南 & 太田(3 - 2)',
+        'A： 大弓 & ゆきこ VS ビア長 & 角南(1 - 3)',
+        'A： 煌己 & 太田 VS 角南 & ゆきこ(3 - 0)',
+        'A： 煌己 & ゆきこ VS ビア長 & 大弓(1 - 3)',
+        'A： ビア長 & 太田 VS 大弓 & 角南(3 - 1)',
+        '2026/8/9(日)',
+        'A： Shigeki & ビア長 VS 角南 & やっさん(3 - 0)',
+        'A： 菅沼 & 横山 VS ゆきこ & いくちゃん(1 - 3)',
+        'A： Shigeki & 角南 VS ビア長 & やっさん(2 - 3)',
+        'A： 菅沼 & ゆきこ VS 横山 & いくちゃん(3 - 2)',
+        'A： Shigeki & やっさん VS ビア長 & 角南(0 - 3)',
+        'A： 菅沼 & いくちゃん VS 横山 & ゆきこ(1 - 3)',
+        'A： Shigeki & ビア長 VS 角南 & やっさん(3 - 0)',
+        'A： Shigeki & ゆきこ VS 角南 & いくちゃん(3 - 0)',
+        'A： ビア長 & やっさん VS Shigeki & 角南(3 - 1)',
+        'A： ビア長 & ゆきこ VS やっさん & いくちゃん(3 - 0)',
+        '2026/8/11(火)',
+        'A： Shigeki & ビア長 VS 煌己 & 角南(3 - 2)',
+        'A： ゆきこ & 太田 VS Shigeki & 横山(3 - 2)',
+        'A： ビア長 & 煌己 VS 角南 & 太田(3 - 1)',
+        'A： Shigeki & ゆきこ VS 煌己 & 横山(1 - 3)',
+        'A： ビア長 & 角南 VS Shigeki & 煌己(3 - 1)',
+        'A： 角南 & ゆきこ VS ビア長 & 横山(3 - 1)',
+        'A： Shigeki & 角南 VS ビア長 & 煌己(0 - 3)',
+        'A： ビア長 & ゆきこ VS 煌己 & 横山(3 - 2)',
+        'A： 角南 & 横山 VS Shigeki & ゆきこ(2 - 3)',
+        'A： Shigeki & ビア長 VS 煌己 & 角南(2 - 3)',
+        '2026/8/13(木)',
+        'A： ビア長 & 煌己 VS 角南 & Shigeki(3 - 0)',
+        'A： ビア長 & いくちゃん VS 角南 & ゆきこ(3 - 0)',
+        'A： 煌己 & Shigeki VS ビア長 & 角南(1 - 3)',
+        'A： 煌己 & いくちゃん VS ゆきこ & Shigeki(3 - 0)',
+        'A： ビア長 & ゆきこ VS 角南 & いくちゃん(3 - 1)',
+        'A： ビア長 & Shigeki VS 煌己 & 角南(3 - 1)',
+        'A： 煌己 & ゆきこ VS いくちゃん & Shigeki(3 - 1)',
+        'A： ビア長 & 角南 VS 煌己 & Shigeki(3 - 2)',
+        'A： ビア長 & いくちゃん VS 煌己 & ゆきこ(1 - 3)',
+        'A： 角南 & ゆきこ VS 煌己 & いくちゃん(0 - 3)',
+        'A： ビア長 & ゆきこ VS 角南 & いくちゃん(3 - 1)',
+        'A： ビア長 & 野田 VS 煌己 & 角南(3 - 2)',
+        'A： いくちゃん & 野田 VS ゆきこ & Shigeki(2 - 3)',
+        'A： 煌己 & 野田 VS ビア長 & Shigeki(1 - 3)',
+        'A： ゆきこ & 野田 VS いくちゃん & Shigeki(3 - 2)',
+        'A： ビア長 & ゆきこ VS 煌己 & いくちゃん(1 - 3)',
+        'A： Shigeki & 野田 VS ビア長 & 篤郎(3 - 0)',
+        'A： いくちゃん & 篤郎 VS 煌己 & ゆきこ(0 - 3)',
+        'A： 野田 & 篤郎 VS ビア長 & 煌己(3 - 1)',
+        'A： ゆきこ & 篤郎 VS いくちゃん & Shigeki(3 - 0)',
+        '2026/8/15(土)',
+        'A： Shigeki & ビア長 VS 大弓 & 煌己(3 - 0)',
+        'A： 角南 & 野田 VS Shigeki & ゆきこ(3 - 0)',
+        'A： 大弓 & 角南 VS ビア長 & 煌己(0 - 3)',
+        'A： ビア長 & 野田 VS 大弓 & ゆきこ(3 - 0)',
+        'A： 煌己 & 角南 VS 野田 & ゆきこ(1 - 3)',
+        'A： ビア長 & 大弓 VS 角南 & ゆきこ(3 - 0)',
+        'A： 煌己 & 野田 VS ビア長 & 角南(0 - 3)',
+        'A： 大弓 & 野田 VS 煌己 & ゆきこ(2 - 3)',
+        'A： ビア長 & ゆきこ VS 煌己 & 野田(0 - 3)',
+        'A： 大弓 & 煌己 VS 野田 & ゆきこ(1 - 3)',
+        'A： ビア長 & 煌己 VS 大弓 & ゆきこ(3 - 0)',
+        'A： ビア長 & 大弓 VS 煌己 & 野田(1 - 3)',
+        'A： ビア長 & ゆきこ VS 大弓 & 野田(0 - 3)',
+        'A： ビア長 & 野田 VS 大弓 & 煌己(3 - 1)',
+        'A： 煌己 & ゆきこ VS ビア長 & 野田(2 - 3)',
+        'A： 大弓 & 野田 VS ビア長 & 煌己(3 - 0)',
+        '2026/8/23(日)',
+        'A： Shigeki & ビア長 VS レント & 煌己(1 - 3)',
+        'A： やっさん & ゆきこ VS いくちゃん & みくちゃん(3 - 0)',
+        'A： Shigeki & トモアキ VS ビア長 & レント(2 - 3)',
+        'A： やっさん & 横山 VS ゆきこ & いくちゃん(3 - 0)',
+        'A： Shigeki & 煌己 VS ビア長 & トモアキ(0 - 3)',
+        'A： やっさん & みくちゃん VS ゆきこ & 横山(3 - 0)',
+        'A： レント & トモアキ VS ビア長 & 煌己(1 - 3)',
+        'A： いくちゃん & 横山 VS ゆきこ & みくちゃん(0 - 3)',
+        'A： Shigeki & レント VS 煌己 & トモアキ(2 - 3)',
+        'A： やっさん & いくちゃん VS みくちゃん & 横山(1 - 3)',
+        'A： Shigeki & ビア長 VS レント & トモアキ(0 - 3)',
+        'A： やっさん & ゆきこ VS いくちゃん & 横山(3 - 1)',
+        'A： ビア長 & 煌己 VS Shigeki & トモアキ(3 - 0)',
+        'A： ゆきこ & みくちゃん VS やっさん & いくちゃん(3 - 1)',
+        'A： ビア長 & トモアキ VS Shigeki & 煌己(0 - 3)',
+        'A： やっさん & 横山 VS いくちゃん & みくちゃん(2 - 3)',
+        'A： ゆきこ & 煌己 VS ビア長 & トモアキ(3 - 0)',
+        '2026/8/29(土)',
+        'A： トモアキ & ビア長 VS 煌己 & 野田(3 - 0)',
+        'A： トモアキ & ゆきこ VS ビア長 & 煌己(2 - 3)',
+        'A： 煌己 & 太田 VS 野田 & ゆきこ(3 - 1)',
+        'A： ビア長 & 野田 VS トモアキ & 煌己(2 - 3)',
+        'A： トモアキ & 太田 VS ビア長 & ゆきこ(0 - 3)',
+        'A： 煌己 & ゆきこ VS ビア長 & 太田(0 - 3)',
+        'A： ゆきこ & 太田 VS トモアキ & 煌己(0 - 3)',
+        'A： トモアキ & ビア長 VS ゆきこ & 太田(3 - 0)',
+        'A： ビア長 & 煌己 VS トモアキ & 太田(2 - 1)',
+        '2026/8/30(日)',
+        'A： いくちゃん & みくちゃん VS やっさん & ゆきこ(3 - 2)',
+        'A： トモアキ & 煌己 VS 野田 & 水野(2 - 3)',
+        'A： 菅沼 & ひろこ VS Shigeki & 横山(2 - 3)',
+        'A： トモアキ & ビア長 VS 煌己 & 野田(2 - 3)',
+        'A： みくちゃん & 菅沼 VS Shigeki & いくちゃん(3 - 1)',
+        'A： トモアキ & 水野 VS ビア長 & 野田(3 - 0)',
+        'A： やっさん & 横山 VS いくちゃん & ゆきこ(1 - 3)',
+        'A： 煌己 & 水野 VS トモアキ & 野田(3 - 1)',
+        'A： ビア長 & 水野 VS トモアキ & 煌己(3 - 0)',
+        'A： やっさん & 松原 VS Shigeki & 菅沼(3 - 1)',
+        'A： ビア長 & 煌己 VS 野田 & 水野(2 - 3)',
+        'A： みくちゃん & 横山 VS いくちゃん & ゆきこ(3 - 1)',
+        'A： ビア長 & 野田 VS トモアキ & 煌己(3 - 0)',
+        'A： トモアキ & 野田 VS ビア長 & 水野(0 - 3)',
+        'A： ゆきこ & 横山 VS いくちゃん & みくちゃん(0 - 3)',
+        'A： Shigeki & やっさん VS ゆきこ & 松原(3 - 1)',
+        'A： トモアキ & 水野 VS ビア長 & 煌己(1 - 3)',
+        'A： Shigeki & いくちゃん VS やっさん & 横山(2 - 3)',
+        '2026/9/12(土)',
+        'A： 大弓 & みくちゃん VS 煌己 & ゆきこ(3 - 2)',
+        'A： トモアキ & ビア長 VS 大弓 & 角南(3 - 2)',
+        'A： 煌己 & みくちゃん VS トモアキ & 角南(3 - 1)',
+        'A： 大弓 & ビア長 VS 煌己 & トモアキ(3 - 1)',
+        'A： みくちゃん & ビア長 VS 煌己 & 角南(3 - 1)',
+        'A： みくちゃん & 角南 VS 大弓 & トモアキ(3 - 2)',
+        'A： 煌己 & ビア長 VS トモアキ & ゆきこ(3 - 1)',
+        'A： 大弓 & ゆきこ VS ビア長 & 角南(2 - 3)',
+        'A： みくちゃん & トモアキ VS ゆきこ & ビア長(2 - 3)',
+        'A： 大弓 & 煌己 VS ゆきこ & 角南(3 - 1)',
+        'A： ゆきこ & ビア長 VS 煌己 & 角南(3 - 0)',
+        'A： ビア長 & 角南 VS 大弓 & 煌己(2 - 3)',
+        '2026/9/13(日)',
+        'A： Shigeki & みくちゃん VS トモアキ & ビア長(0 - 3)',
+        'A： いくちゃん & ゆきこ VS みくちゃん & 横山(3 - 0)',
+        'A： Shigeki & トモアキ VS ゆきこ & ビア長(1 - 3)',
+        'A： いくちゃん & みくちゃん VS ゆきこ & 横山(3 - 0)',
+        'A： Shigeki & ビア長 VS みくちゃん & トモアキ(3 - 2)',
+        'A： いくちゃん & 横山 VS Shigeki & ゆきこ(2 - 3)',
+        'A： みくちゃん & ビア長 VS Shigeki & トモアキ(3 - 2)',
+        'A： いくちゃん & トモアキ VS みくちゃん & ゆきこ(3 - 2)',
+        'A： Shigeki & いくちゃん VS みくちゃん & トモアキ(0 - 3)',
+        '2026/9/19(土)',
+        'A： 大弓 & 煌己 VS 野田 & Shigeki(1 - 7)',
+        'A： みくちゃん & ゆきこ VS トモアキ & ビア長(9 - 11)',
+        'A： 大弓 & みくちゃん VS 煌己 & 野田(2 - 7)',
+        'A： Shigeki & トモアキ VS ゆきこ & ビア長(7 - 4)',
+        'A： 大弓 & ゆきこ VS 煌己 & トモアキ(4 - 7)',
+        'A： 野田 & みくちゃん VS Shigeki & ビア長(7 - 4)',
+        'A： 大弓 & ビア長 VS 煌己 & Shigeki(7 - 5)',
+        'A： 野田 & ゆきこ VS みくちゃん & トモアキ(7 - 9)',
+        'A： 大弓 & トモアキ VS Shigeki & みくちゃん(7 - 0)',
+        'A： 煌己 & ゆきこ VS みくちゃん & ビア長(4 - 7)',
+        'A： 大弓 & Shigeki VS ゆきこ & トモアキ(7 - 5)',
+        'A： 煌己 & ビア長 VS みくちゃん & トモアキ(7 - 5)',
+        'A： 煌己 & みくちゃん VS 大弓 & ゆきこ(7 - 3)',
+        'A： トモアキ & ビア長 VS 大弓 & 煌己(7 - 5)',
+        'A： 大弓 & ビア長 VS みくちゃん & ゆきこ(7 - 1)',
+        'A： ゆきこ & トモアキ VS 煌己 & ビア長(8 - 10)',
+        'A： 煌己 & トモアキ VS みくちゃん & ビア長(7 - 5)',
+        'A： 大弓 & みくちゃん VS ゆきこ & ビア長(10 - 8)',
+        'A： 煌己 & ゆきこ VS 大弓 & トモアキ(3 - 7)',
+        'A： 煌己 & みくちゃん VS トモアキ & ビア長(7 - 5)',
+        'A： 大弓 & 煌己 VS みくちゃん & ゆきこ(7 - 0)',
+        'A： 大弓 & トモアキ VS ゆきこ & ビア長(5 - 7)',
+        'A： みくちゃん & トモアキ VS 大弓 & ビア長(4 - 7)',
+        'A： 煌己 & ビア長 VS 大弓 & ゆきこ(7 - 0)',
+        'A： ゆきこ & トモアキ VS 煌己 & みくちゃん(4 - 7)',
+        'A： 大弓 & みくちゃん VS 煌己 & トモアキ(7 - 4)',
+        '2026/9/20(日)',
+        'A： Shigeki & ビア長 VS トモアキ & 松原(3 - 0)',
+        'A： いくちゃん & みくちゃん VS やっさん & ゆきこ(3 - 1)',
+        'A： Shigeki & 篤郎 VS ビア長 & トモアキ(5 - 7)',
+        'A： いくちゃん & やっさん VS みくちゃん & ゆきこ(6 - 8)',
+        'A： Shigeki & 松原 VS ビア長 & 篤郎(1 - 7)',
+        'A： いくちゃん & ゆきこ VS みくちゃん & やっさん(1 - 7)',
+        'A： トモアキ & 篤郎 VS ビア長 & 松原(7 - 5)',
+        'A： Shigeki & いくちゃん VS やっさん & 松原(1 - 7)',
+        'A： みくちゃん & トモアキ VS ビア長 & 篤郎(8 - 6)',
+        'A： Shigeki & いくちゃん VS やっさん & ゆきこ(7 - 3)',
+        'A： みくちゃん & 篤郎 VS ビア長 & トモアキ(2 - 7)',
+        'A： みくちゃん & ビア長 VS トモアキ & 篤郎(9 - 7)',
+        'A： Shigeki & やっさん VS いくちゃん & ゆきこ(4 - 7)',
+        'A： Shigeki & ゆきこ VS いくちゃん & やっさん(7 - 3)',
+        'A： ゆきこ & トモアキ VS みくちゃん & ビア長(0 - 7)',
+        'A： ゆきこ & ビア長 VS みくちゃん & トモアキ(7 - 2)',
+        'A： いくちゃん & 篤郎 VS Shigeki & やっさん(7 - 3)',
+        'A： やっさん & 篤郎 VS Shigeki & いくちゃん(7 - 3)',
+        'A： みくちゃん & ゆきこ VS ビア長 & トモアキ(2 - 7)',
+        'A： Shigeki & 篤郎 VS いくちゃん & やっさん(7 - 3)',
+        'A： ゆきこ & 篤郎 VS やっさん & トモアキ(12 - 14)',
+        '2026/10/3(土)',
+        'A： トモアキ & ビア長 VS 煌己 & 大弓(7 - 2)',
+        'A： 野田 & いくちゃん VS みくちゃん & ゆきこ(7 - 4)',
+        'A： トモアキ & 横山 VS 煌己 & 角南(5 - 7)',
+        'A： ビア長 & 大弓 VS 野田 & みくちゃん(7 - 5)',
+        'A： いくちゃん & ゆきこ VS 横山 & 角南(7 - 5)',
+        'A： トモアキ & 野田 VS 煌己 & みくちゃん(4 - 7)',
+        'A： ビア長 & いくちゃん VS 大弓 & 横山(7 - 2)',
+        'A： みくちゃん & 角南 VS トモアキ & ゆきこ(3 - 7)',
+        'A： 煌己 & 野田 VS いくちゃん & 横山(7 - 0)',
+        'A： ビア長 & ゆきこ VS 大弓 & 角南(7 - 4)',
+        'A： みくちゃん & 横山 VS トモアキ & いくちゃん(7 - 0)',
+        'A： 野田 & 角南 VS ビア長 & 煌己(2 - 7)',
+        'A： トモアキ & 大弓 VS ゆきこ & 横山(7 - 5)',
+        'A： いくちゃん & みくちゃん VS ビア長 & 角南(0 - 7)',
+        'A： 煌己 & ゆきこ VS 大弓 & 野田(6 - 8)',
+        'A： ビア長 & 横山 VS トモアキ & みくちゃん(7 - 1)',
+        'A： 煌己 & いくちゃん VS ゆきこ & 角南(4 - 7)',
+        '2026/10/10(土)',
+        'A： トモアキ & ビア長 VS 大弓 & 煌己(7 - 3)',
+        'A： Shigeki & みくちゃん VS ゆきこ & 角南(6 - 8)',
+        'A： トモアキ & 篤郎 VS ビア長 & 大弓(3 - 7)',
+        'A： Shigeki & 幸太 VS みくちゃん & ゆきこ(2 - 7)',
+        'A： トモアキ & 煌己 VS ビア長 & 篤郎(4 - 7)',
+        'A： みくちゃん & 幸太 VS Shigeki & ゆきこ(7 - 5)',
+        'A： 大弓 & 篤郎 VS ビア長 & 煌己(8 - 10)',
+        'A： トモアキ & 大弓 VS 煌己 & 篤郎(4 - 7)',
+        'A： ゆきこ & 幸太 VS Shigeki & みくちゃん(4 - 7)',
+        'A： トモアキ & ビア長 VS 大弓 & 篤郎(7 - 2)',
+        'A： 大弓 & 幸太 VS ゆきこ & 篤郎(8 - 6)',
+        'A： トモアキ & みくちゃん VS ビア長 & 煌己(4 - 7)',
+        'A： 大弓 & ゆきこ VS 篤郎 & 幸太(2 - 7)',
+        'A： ビア長 & みくちゃん VS トモアキ & 煌己(7 - 2)',
+        'A： 煌己 & みくちゃん VS トモアキ & ビア長(5 - 7)',
+        'A： ゆきこ & 幸太 VS 大弓 & 篤郎(5 - 7)',
+        'A： 煌己 & 幸太 VS トモアキ & ゆきこ(7 - 5)',
+        'A： ビア長 & 幸太 VS 大弓 & みくちゃん(7 - 1)',
+        'A： みくちゃん & 篤郎 VS 煌己 & ゆきこ(9 - 7)',
+        'A： トモアキ & 幸太 VS ビア長 & ゆきこ(0 - 7)',
+        'A： 大弓 & 煌己 VS みくちゃん & 幸太(7 - 5)',
+        'A： トモアキ & 篤郎 VS みくちゃん & ゆきこ(5 - 7)',
+        'A： ビア長 & 幸太 VS 煌己 & 篤郎(1 - 7)',
+        'A： トモアキ & 大弓 VS 煌己 & 幸太(7 - 2)',
+        '2026/10/11(日)',
+        'A： みくちゃん & いくちゃん VS ゆきこ & 横山(4 - 2)',
+        'A： ビア長 & やっさん VS Shigeki & 松原(4 - 0)',
+        '2026/10/17(土) シングルス',
+        'A： Shigeki VS 煌己(4 - 7)',
+        'B： 野田 VS いくちゃん(7 - 4)',
+        'A： 大弓 VS ビア長(7 - 5)',
+        'B： ゆきこ VS みくちゃん(3 - 7)',
+        'A： トモアキ VS Shigeki(7 - 3)',
+        'B： 煌己 VS 野田(3 - 7)',
+        'A： いくちゃん VS 大弓(1 - 7)',
+        'B： ビア長 VS ゆきこ(7 - 2)',
+        'A： みくちゃん VS いくちゃん(7 - 5)',
+        'B： トモアキ VS 大弓(5 - 7)',
+        'A： ビア長 VS みくちゃん(7 - 3)',
+        'B： ゆきこ VS トモアキ(5 - 7)',
+        'A： Shigeki VS 野田(4 - 7)',
+        'B： 煌己 VS ビア長(5 - 7)',
+        'A： Shigeki VS ゆきこ(1 - 7)',
+        'B： 野田 VS 大弓(7 - 3)',
+        'A： 篤郎 VS 煌己(7 - 4)',
+        'B： いくちゃん VS トモアキ(0 - 7)',
+        'A： 篤郎 VS みくちゃん(7 - 4)',
+        'B： ビア長 VS Shigeki(7 - 0)',
+        'A： 篤郎 VS 野田(5 - 7)',
+        'B： 煌己 VS いくちゃん(7 - 1)',
+        'A： 大弓 VS ゆきこ(7 - 5)',
+        'B： トモアキ VS みくちゃん(8 - 6)',
+        'A： 篤郎 VS Shigeki(7 - 0)',
+        'B： 野田 VS ビア長(0 - 7)',
+        'A： いくちゃん VS 篤郎(0 - 7)',
+        'B： 煌己 VS 大弓(7 - 3)',
+        'A： みくちゃん VS Shigeki(7 - 1)',
+        'B： ゆきこ VS 篤郎(3 - 7)',
+        'A： トモアキ VS 野田(7 - 3)',
+        'B： ビア長 VS いくちゃん(7 - 1)',
+        'A： 煌己 VS ゆきこ(7 - 1)',
+        'B： みくちゃん VS 大弓(5 - 7)',
+        'A： トモアキ VS 煌己(3 - 7)',
+        'B： Shigeki VS いくちゃん(7 - 5)',
+        'A： 野田 VS ゆきこ(7 - 4)',
+        'B： ビア長 VS トモアキ(7 - 2)',
+        'A： 大弓 VS 篤郎(7 - 9)',
+        'B： みくちゃん VS 野田(3 - 7)',
+        'A： 篤郎 VS ビア長(4 - 7)',
+        'B： Shigeki VS 大弓(7 - 9)',
+        'A： いくちゃん VS ゆきこ(3 - 7)',
+        'B： みくちゃん VS 煌己(3 - 7)',
+        'A： トモアキ VS 篤郎(3 - 7)',
+        '2026/10/17(土) ダブルス',
+        'A： Shigeki & トモアキ VS ビア長 & 煌己(5 - 7)',
+        'B： 野田 & いくちゃん VS みくちゃん & ゆきこ(7 - 4)',
+        'A： Shigeki & 大弓 VS ビア長 & 篤郎(5 - 7)',
+        'B： トモアキ & 野田 VS 煌己 & みくちゃん(11 - 9)',
+        'A： いくちゃん & 篤郎 VS Shigeki & ゆきこ(5 - 7)',
+        'B： 煌己 & 大弓 VS ビア長 & 野田(5 - 7)',
+        'A： トモアキ & いくちゃん VS ゆきこ & 大弓(7 - 2)',
+        'B： みくちゃん & 篤郎 VS Shigeki & 煌己(7 - 4)',
+        'A： トモアキ & みくちゃん VS ビア長 & いくちゃん(7 - 3)',
+        'B： 野田 & 大弓 VS ゆきこ & 篤郎(7 - 1)',
+        'A： ビア長 & みくちゃん VS トモアキ & ゆきこ(7 - 4)',
+        'B： Shigeki & 野田 VS 煌己 & いくちゃん(5 - 7)',
+        'A： Shigeki & みくちゃん VS トモアキ & 大弓(7 - 4)',
+        'A： 大弓 & 篤郎 VS いくちゃん & みくちゃん(7 - 5)',
+        'B： 野田 & ゆきこ VS Shigeki & ビア長(7 - 4)',
+        'A： 野田 & 篤郎 VS トモアキ & 煌己(5 - 7)',
+        'B： Shigeki & いくちゃん VS ビア長 & 大弓(2 - 7)',
+        'A： トモアキ & 篤郎 VS いくちゃん & 大弓(7 - 3)',
+        'B： 野田 & みくちゃん VS 煌己 & ゆきこ(7 - 5)',
+        'A： いくちゃん & ゆきこ VS トモアキ & ビア長(3 - 7)',
+        'B： みくちゃん & 大弓 VS 煌己 & 野田(2 - 7)',
+        'A： Shigeki & 篤郎 VS トモアキ & ゆきこ(3 - 7)',
+        'B： ビア長 & みくちゃん VS 煌己 & いくちゃん(7 - 3)',
+        'B： 煌己 & ゆきこ VS トモアキ & 大弓(7 - 4)',
+        'A： 野田 & 大弓 VS Shigeki & みくちゃん(7 - 4)',
+        'B： いくちゃん & 篤郎 VS ビア長 & 煌己(0 - 7)',
+        'A： みくちゃん & 大弓 VS Shigeki & ゆきこ(7 - 3)',
+        'A： みくちゃん & ゆきこ VS ビア長 & 大弓(4 - 7)',
+        'B： トモアキ & いくちゃん VS Shigeki & 野田(10 - 12)',
+        'A： ゆきこ & 大弓 VS 煌己 & 野田(2 - 7)',
+        'A： トモアキ & ビア長 VS 野田 & みくちゃん(10 - 8)',
+        'A： トモアキ & 煌己 VS ビア長 & ゆきこ(2 - 7)',
+        'A： 煌己 & 大弓 VS トモアキ & みくちゃん(7 - 2)',
+        'A： 野田 & ゆきこ VS 煌己 & みくちゃん(4 - 7)',
+        'A： トモアキ & 野田 VS ビア長 & 大弓(7 - 1)',
+        '2026/10/18(日)',
+        'A： Shigeki & やっさん VS 松原 & いくちゃん(3 - 2)',
+        'A： トモアキ & ビア長 VS 煌己 & みくちゃん(3 - 1)',
+        'A： Shigeki & ゆきこ VS やっさん & 松原(0 - 3)',
+        'A： トモアキ & 幸太 VS ビア長 & 煌己(2 - 3)',
+        'A： Shigeki & いくちゃん VS やっさん & ゆきこ(2 - 3)',
+        'A： トモアキ & みくちゃん VS ビア長 & 幸太(3 - 0)',
+        'A： 松原 & ゆきこ VS やっさん & いくちゃん(2 - 3)',
+        'A： 煌己 & 幸太 VS ビア長 & みくちゃん(0 - 3)',
+        'A： Shigeki & 松原 VS いくちゃん & ゆきこ(3 - 1)',
+        'A： トモアキ & 篤郎 VS みくちゃん & 幸太(3 - 2)',
+        'A： トモアキ & 煌己 VS ビア長 & 篤郎(1 - 3)',
+        'A： みくちゃん & 篤郎 VS ビア長 & 幸太(1 - 3)',
+        'A： やっさん & 煌己 VS トモアキ & いくちゃん(3 - 0)',
+        'A： いくちゃん & 幸太 VS ビア長 & ゆきこ(1 - 4)',
+        'A： やっさん & 篤郎 VS トモアキ & 煌己(2 - 4)',
+        'A： ゆきこ & 幸太 VS ビア長 & いくちゃん(3 - 0)',
+        'A： 幸太 & 篤郎 VS トモアキ & ビア長(3 - 4)',
+        '2026/10/31(土)',
+        'A： トモアキ & 煌己 VS ビア長 & 幸太(4 - 2)',
+        'A： ビア長 & Shigeki VS トモアキ & 煌己(4 - 1)',
+        'A： 幸太 & Shigeki VS トモアキ & ビア長(0 - 3)',
+        'A： ビア長 & いくちゃん VS 煌己 & 幸太(1 - 3)',
+        'A： Shigeki & ゆきこ VS トモアキ & 幸太(1 - 3)',
+        'A： 煌己 & ビア長 VS 幸太 & いくちゃん(3 - 0)',
+        'A： トモアキ & いくちゃん VS 煌己 & 幸太(0 - 3)',
+        'A： 煌己 & いくちゃん VS トモアキ & ビア長(0 - 3)',
+        'A： トモアキ & 幸太 VS 煌己 & ビア長(0 - 3)',
+        'A： Shigeki & ゆきこ VS 幸太 & いくちゃん(2 - 3)',
+        'A： ビア長 & 幸太 VS トモアキ & 煌己(2 - 3)',
+        '2026/11/14(土)',
+        'A： トモアキ & ビア長 VS 幸太 & 煌己(7 - 1)',
+        'A： やっさん & 大弓 VS トモアキ & 啓人(4 - 7)',
+        'A： 幸太 & やっさん VS ビア長 & 煌己(1 - 7)',
+        'A： ビア長 & 大弓 VS 幸太 & 啓人(7 - 1)',
+        'A： トモアキ & 煌己 VS やっさん & 啓人(7 - 3)',
+        'A： トモアキ & 大弓 VS ビア長 & やっさん(5 - 7)',
+        'A： 幸太 & 大弓 VS 煌己 & 啓人(7 - 4)',
+        'A： ビア長 & 啓人 VS 煌己 & やっさん(7 - 3)',
+        'A： トモアキ & 幸太 VS 大弓 & ゆきこ(7 - 1)',
+        'A： 煌己 & 大弓 VS トモアキ & やっさん(8 - 6)',
+        'A： ビア長 & 幸太 VS 大弓 & 啓人(8 - 10)',
+        'A： トモアキ & 啓人 VS ビア長 & 煌己(4 - 7)',
+        'A： 幸太 & 煌己 VS 大弓 & 啓人(7 - 3)',
+        'A： トモアキ & 幸太 VS ビア長 & 啓人(4 - 7)',
+        '2026/11/21(土)',
+        'A： ゆきこ & ましろ VS いくちゃん & Shigeki(2 - 7)',
+        'A： 角南 & 大弓 VS 煌己 & ビア長(9 - 7)',
+        'A： 角南 & 幸太 VS 大弓 & 煌己(2 - 7)',
+        'A： ゆきこ & いくちゃん VS ましろ & Shigeki(7 - 2)',
+        'A： 角南 & ビア長 VS 大弓 & 幸太(4 - 7)',
+        'A： ゆきこ & Shigeki VS ましろ & いくちゃん(7 - 2)',
+        'A： 煌己 & 幸太 VS 大弓 & ビア長(5 - 7)',
+        'A： 角南 & 煌己 VS ビア長 & 幸太(4 - 7)',
+        'A： 角南 & ゆきこ VS ましろ & いくちゃん(7 - 1)',
+        'A： 大弓 & Shigeki VS 煌己 & ビア長(7 - 5)',
+        '2026/11/22(日)',
+        'A： トモアキ & ビア長 VS 幸太 & 煌己(3 - 0)',
+        'A： いくちゃん & やっさん VS ゆきこ & 佐治(1 - 3)',
+        'A： トモアキ & しょうと VS 幸太 & ひろき(3 - 0)',
+        'A： 松原 & 横山 VS いくちゃん & 菅沼(3 - 2)',
+        'A： ビア長 & 煌己 VS しょうと & ひろき(3 - 0)',
+        'A： トモアキ & 幸太 VS ビア長 & しょうと(2 - 3)',
+        'A： やっさん & 太田 VS 佐治 & 横山(3 - 2)',
+        'A： 煌己 & しょうと VS トモアキ & ひろき(3 - 0)',
+        'A： 煌己 & ひろき VS ビア長 & しょうと(1 - 3)',
+        'A： ゆきこ & 太田 VS いくちゃん & 松原(1 - 3)',
+        'A： やっさん & 佐治 VS 横山 & 太田(3 - 2)',
+        'A： トモアキ & ビア長 VS 煌己 & しょうと(3 - 2)',
+        'A： いくちゃん & やっさん VS 横山 & 菅沼(3 - 0)',
+        'A： ゆきこ & 佐治 VS 太田 & 松原(1 - 3)',
+        'A： トモアキ & ひろき VS ビア長 & 煌己(1 - 3)',
+        'A： トモアキ & しょうと VS ビア長 & ひろき(1 - 3)',
+        'A： 煌己 & ひろき VS ビア長 & しょうと(2 - 3)',
+        'A： トモアキ & 煌己 VS ビア長 & ひろき(1 - 3)',
+        'A： いくちゃん & ゆきこ VS やっさん & 太田(1 - 3)',
+        'A： ゆきこ & 横山 VS いくちゃん & 太田(1 - 3)',
+        '2026/11/28(土)',
+        'A： Shigeki & トモアキ VS ビア長 & 大弓(2 - 7)',
+        'A： 幸太 & 煌己 VS ましろ & 水野(7 - 9)',
+        'A： Shigeki & 幸太 VS トモアキ & ビア長(3 - 7)',
+        'A： 大弓 & ましろ VS 煌己 & 水野(1 - 7)',
+        'A： Shigeki & 煌己 VS トモアキ & ましろ(7 - 1)',
+        'A： ビア長 & 幸太 VS 大弓 & 水野(2 - 7)',
+        'A： トモアキ & 煌己 VS ビア長 & ましろ(7 - 3)',
+        'A： 大弓 & 幸太 VS トモアキ & 水野(5 - 7)',
+        'A： ビア長 & 煌己 VS 幸太 & ましろ(7 - 0)',
+        'A： 大弓 & 煌己 VS ビア長 & 水野(7 - 4)',
+        'A： トモアキ & 大弓 VS 煌己 & ましろ(7 - 1)',
+        'A： 幸太 & 水野 VS トモアキ & ましろ(7 - 2)',
+        'A： ビア長 & 大弓 VS 幸太 & 水野(9 - 7)',
+        '2026/11/29(日)',
+        'A： トモアキ & ビア長 VS 幸太 & 煌己(3 - 0)',
+        'A： トモアキ & やっさん VS ビア長 & 幸太(0 - 1)',
+        'A： ビア長 & 煌己 VS 幸太 & やっさん(3 - 1)',
+        'A： 煌己 & やっさん VS ビア長 & 幸太(2 - 3)',
+        'A： ビア長 & やっさん VS 幸太 & 煌己(3 - 0)',
+        'A： いくちゃん & 松原 VS やっさん & 横山(3 - 1)',
+        'A： いくちゃん & 横山 VS やっさん & 松原(0 - 3)',
+        'A： Shigeki & 幸太 VS ビア長 & 煌己(0 - 3)',
+        'A： Shigeki & 煌己 VS ビア長 & 幸太(0 - 3)',
+        'A： Shigeki & ビア長 VS 幸太 & 煌己(3 - 0)',
+        'A： Shigeki & 横山 VS いくちゃん & やっさん(3 - 2)',
+        'A： 幸太 & 松原 VS ビア長 & 煌己(0 - 3)',
+        '2026/12/12(土)',
+        'A： トモアキ & ビア長 VS 大弓 & 幸太(7 - 0)',
+        'A： ましろ & やっさん VS トモアキ & 角南(1 - 7)',
+        'A： 大弓 & ましろ VS ビア長 & 幸太(8 - 6)',
+        'A： ビア長 & やっさん VS 大弓 & 角南(3 - 7)',
+        'A： トモアキ & 幸太 VS ましろ & 角南(7 - 4)',
+        'A： トモアキ & やっさん VS ビア長 & ましろ(6 - 8)',
+        'A： 大弓 & やっさん VS 幸太 & 角南(8 - 6)',
+        'A： ビア長 & 角南 VS 幸太 & ましろ(7 - 0)',
+        'A： トモアキ & 大弓 VS 幸太 & やっさん(8 - 6)',
+        'A： ビア長 & 大弓 VS トモアキ & ましろ(7 - 5)',
+        'A： やっさん & 角南 VS ビア長 & ましろ(2 - 7)',
+        'A： トモアキ & やっさん VS 幸太 & 角南(8 - 10)',
+        'A： ビア長 & やっさん VS 幸太 & ましろ(7 - 4)',
+        'A： トモアキ & 角南 VS ビア長 & 幸太(7 - 4)'
+      ];
+      var SAMPLE_MATCH_TEXT = SAMPLE_LINES.join('\n');
+
+      var state = {
+        calcMode: 'reset',
+        savedRates: {},
+        players: {},
+        matches: [],
+        hiddenPlayers: new Set(),
+        visDrawerOpen: true,
+        settingsDrawerOpen: false,
+        matchNewestFirst: true,
+        chartVisiblePlayers: new Set(),
+        teamGuests: {},
+        teamSelected: new Set(),
+        teamTolerance: 50,
+        teamSolutions: [],
+        teamSolutionIdx: 0
+      };
+
+      var CHART_COLORS = ['#0f766e', '#2563eb', '#dc2626', '#d97706', '#7c3aed', '#db2777', '#0891b2', '#4f46e5', '#65a30d', '#ea580c'];
+      var toastTimer = null;
+      var modalDraftRates = {};
+
+      function byId(id) {
+        return document.getElementById(id);
+      }
+
+      function showToast(msg) {
+        var el = byId('toastBox');
+        if (!el) return;
+        el.textContent = msg;
+        el.classList.add('show');
+        clearTimeout(toastTimer);
+        toastTimer = setTimeout(function () {
+          el.classList.remove('show');
+        }, 2600);
+      }
+
+      function escapeHtml(str) {
+        return String(str)
+          .replace(/&/g, '&amp;')
+          .replace(/</g, '&lt;')
+          .replace(/>/g, '&gt;')
+          .replace(/"/g, '&quot;');
+      }
+
+      function copyTextToClipboard(text, successMsg) {
+        var ta = document.createElement('textarea');
+        ta.value = text;
+        ta.style.position = 'fixed';
+        ta.style.opacity = '0';
+        document.body.appendChild(ta);
+        ta.select();
+        try {
+          document.execCommand('copy');
+          showToast(successMsg);
+        } catch (e) {
+          showToast('コピーに失敗しました');
+        }
+        document.body.removeChild(ta);
+      }
+
+      function switchTab(tabId) {
+        var panels = document.querySelectorAll('.tab-panel');
+        for (var i = 0; i < panels.length; i++) {
+          panels[i].classList.toggle('active', panels[i].id === tabId);
+        }
+        var navBtns = document.querySelectorAll('#bottomNav .nav-btn');
+        for (var j = 0; j < navBtns.length; j++) {
+          navBtns[j].classList.toggle('active', navBtns[j].getAttribute('data-tab') === tabId);
+        }
+        if (tabId === 'tab-team') {
+          syncTeamMembers(false);
+        }
+        if (tabId === 'tab-chart') {
+          drawEloChart();
+        }
+        window.scrollTo(0, 0);
+      }
+
+      function loadLocalStorage() {
+        try {
+          var rawRates = localStorage.getItem(STORAGE_KEYS.RATES);
+          if (rawRates) state.savedRates = JSON.parse(rawRates) || {};
+          var rawHidden = localStorage.getItem(STORAGE_KEYS.HIDDEN);
+          if (rawHidden) {
+            var arr = JSON.parse(rawHidden);
+            if (Array.isArray(arr)) state.hiddenPlayers = new Set(arr);
+          }
+          var rawCfg = localStorage.getItem(STORAGE_KEYS.SETTINGS);
+          if (rawCfg) {
+            var cfg = JSON.parse(rawCfg);
+            if (cfg.initRating) byId('initRatingInput').value = cfg.initRating;
+            if (cfg.kFactor) byId('kFactorInput').value = cfg.kFactor;
+            if (cfg.marginBonus) byId('marginBonusSelect').value = cfg.marginBonus;
+            if (cfg.calcMode) setCalcMode(cfg.calcMode);
+            if (typeof cfg.teamTolerance === 'number') updateTolerance(cfg.teamTolerance);
+          }
+        } catch (e) {}
+        updateSavedBadge();
+      }
+
+      function saveSettingsToStorage() {
+        try {
+          var cfg = {
+            calcMode: state.calcMode,
+            initRating: parseFloat(byId('initRatingInput').value) || 1500,
+            kFactor: parseFloat(byId('kFactorInput').value) || 32,
+            marginBonus: byId('marginBonusSelect').value,
+            teamTolerance: state.teamTolerance
+          };
+          localStorage.setItem(STORAGE_KEYS.SETTINGS, JSON.stringify(cfg));
+        } catch (e) {}
+      }
+
+      function saveHiddenToStorage() {
+        try {
+          localStorage.setItem(STORAGE_KEYS.HIDDEN, JSON.stringify(Array.from(state.hiddenPlayers)));
+        } catch (e) {}
+      }
+
+      function updateSavedBadge() {
+        byId('savedMemberBadge').textContent = '保存 ' + Object.keys(state.savedRates).length + '名';
+      }
+
+      function extractSharedQueryText() {
+        try {
+          var params = new URLSearchParams(window.location.search);
+          var parts = [];
+          ['title', 'text', 'url'].forEach(function (k) {
+            var v = params.get(k);
+            if (v && v.trim()) parts.push(v.trim());
+          });
+          if (parts.length > 0) {
+            window.history.replaceState({}, document.title, window.location.pathname);
+            return parts.join('\n');
+          }
+        } catch (e) {}
+        return '';
+      }
+
+      function setupPwaManifest() {
+        try {
+          var baseUrl = window.location.href.split('?')[0].split('#')[0];
+          var svg = '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 192 192"><rect width="192" height="192" rx="40" fill="#0f766e"/><circle cx="96" cy="96" r="56" fill="#bef264"/></svg>';
+          var iconUrl = 'data:image/svg+xml;charset=utf-8,' + encodeURIComponent(svg);
+          var manifest = {
+            name: 'テニスElo計算 & 団体戦分け',
+            short_name: 'テニスElo',
+            start_url: baseUrl,
+            display: 'standalone',
+            background_color: '#f1f5f9',
+            theme_color: '#0f766e',
+            icons: [
+              { src: iconUrl, sizes: '192x192', type: 'image/svg+xml' },
+              { src: iconUrl, sizes: '512x512', type: 'image/svg+xml' }
+            ],
+            share_target: {
+              action: baseUrl,
+              method: 'GET',
+              params: { title: 'title', text: 'text', url: 'url' }
+            }
+          };
+          var blob = new Blob([JSON.stringify(manifest)], { type: 'application/manifest+json' });
+          var link = document.createElement('link');
+          link.rel = 'manifest';
+          link.href = URL.createObjectURL(blob);
+          document.head.appendChild(link);
+        } catch (e) {}
+      }
+
+      function setCalcMode(mode) {
+        state.calcMode = mode;
+        byId('modeResetBtn').classList.toggle('active', mode === 'reset');
+        byId('modeAccBtn').classList.toggle('active', mode === 'accumulate');
+        saveSettingsToStorage();
+      }
+
+      function parseMatchesFromText(rawText) {
+        var lines = rawText.split(/\r?\n/);
+        var parsed = [];
+        var currentDate = '日程未指定';
+        var currentLabel = '';
+
+        var dateRegex = /^(\d{4}[\/\-]\d{1,2}[\/\-]\d{1,2}(?:[（(][^）)]+[）)])?(?:\s*[^\d\s：:]+)?)/;
+        var headerRegex = /^[【\[](.+?試合.*?)[】\]]/;
+        var matchRegex = /^(?:([A-Za-z0-9１-９]+)[:：]\s*)?(.+?)\s+(?:VS|vs|Vs|ｖｓ)\s+(.+?)\s*[（(]\s*(\d+)\s*[-－ー〜~]\s*(\d+)\s*[）)]/;
+
+        for (var i = 0; i < lines.length; i++) {
+          var line = lines[i].trim();
+          if (!line || /^https?:\/\//i.test(line)) continue;
+
+          var dMatch = line.match(dateRegex);
+          if (dMatch && line.indexOf('\t') === -1) {
+            currentDate = dMatch[1].trim();
+            continue;
+          }
+          var hMatch = line.match(headerRegex);
+          if (hMatch) {
+            currentLabel = hMatch[1].trim();
+            continue;
+          }
+          var mMatch = line.match(matchRegex);
+          if (mMatch) {
+            var court = mMatch[1] ? (mMatch[1] + 'コート ') : '';
+            var teamA = mMatch[2].trim().split(/\s*[&＆・,、]\s*/).map(function (s) { return s.trim(); }).filter(Boolean);
+            var teamB = mMatch[3].trim().split(/\s*[&＆・,、]\s*/).map(function (s) { return s.trim(); }).filter(Boolean);
+            var scoreA = parseInt(mMatch[4], 10);
+            var scoreB = parseInt(mMatch[5], 10);
+
+            if (teamA.length > 0 && teamB.length > 0) {
+              var lbl = currentLabel || ('第' + (parsed.length + 1) + '試合');
+              parsed.push({
+                index: parsed.length + 1,
+                date: currentDate,
+                label: court + lbl,
+                teamA: teamA,
+                teamB: teamB,
+                scoreA: scoreA,
+                scoreB: scoreB
+              });
+            }
+          }
+        }
+        return parsed;
+      }
+
+      function runCalculation(silent) {
+        var text = byId('matchInputText').value;
+        var matches = parseMatchesFromText(text);
+        if (matches.length === 0) {
+          if (!silent) showToast('有効な対戦データ（〇〇 VS 〇〇(3 - 0)）が見つかりません');
+          return false;
+        }
+        try {
+          localStorage.setItem(STORAGE_KEYS.LAST_INPUT, text);
+        } catch (e) {}
+
+        var initRating = parseFloat(byId('initRatingInput').value) || 1500;
+        var kFactor = parseFloat(byId('kFactorInput').value) || 32;
+        var useMargin = byId('marginBonusSelect').value === 'on';
+        var playerMap = {};
+
+        function ensurePlayer(name) {
+          if (!playerMap[name]) {
+            var base = (state.calcMode === 'accumulate' && state.savedRates[name] !== undefined)
+              ? Number(state.savedRates[name])
+              : initRating;
+            playerMap[name] = {
+              name: name,
+              startRating: base,
+              rating: base,
+              wins: 0,
+              losses: 0,
+              draws: 0,
+              matchesPlayed: 0,
+              history: [{ step: 0, rating: base }]
+            };
+          }
+          return playerMap[name];
+        }
+
+        if (state.calcMode === 'accumulate') {
+          Object.keys(state.savedRates).forEach(ensurePlayer);
+        }
+
+        var matchDetails = [];
+        for (var i = 0; i < matches.length; i++) {
+          var m = matches[i];
+          m.teamA.forEach(ensurePlayer);
+          m.teamB.forEach(ensurePlayer);
+
+          var sumA = 0;
+          for (var a = 0; a < m.teamA.length; a++) sumA += playerMap[m.teamA[a]].rating;
+          var avgA = sumA / m.teamA.length;
+
+          var sumB = 0;
+          for (var b = 0; b < m.teamB.length; b++) sumB += playerMap[m.teamB[b]].rating;
+          var avgB = sumB / m.teamB.length;
+
+          var expectedA = 1 / (1 + Math.pow(10, (avgB - avgA) / 400));
+          var expectedB = 1 - expectedA;
+
+          var actualA = 0.5;
+          if (m.scoreA > m.scoreB) actualA = 1.0;
+          else if (m.scoreA < m.scoreB) actualA = 0.0;
+          var actualB = 1.0 - actualA;
+
+          var mult = 1.0;
+          if (useMargin && m.scoreA !== m.scoreB) {
+            mult = 1 + 0.1 * Math.abs(m.scoreA - m.scoreB);
+          }
+
+          var deltaA = kFactor * mult * (actualA - expectedA);
+          var deltaB = kFactor * mult * (actualB - expectedB);
+          var changes = [];
+
+          m.teamA.forEach(function (name) {
+            var p = playerMap[name];
+            p.rating += deltaA;
+            p.matchesPlayed++;
+            if (actualA === 1) p.wins++;
+            else if (actualA === 0) p.losses++;
+            else p.draws++;
+            p.history.push({ step: i + 1, rating: p.rating });
+            changes.push({ name: name, delta: deltaA });
+          });
+
+          m.teamB.forEach(function (name) {
+            var p = playerMap[name];
+            p.rating += deltaB;
+            p.matchesPlayed++;
+            if (actualB === 1) p.wins++;
+            else if (actualB === 0) p.losses++;
+            else p.draws++;
+            p.history.push({ step: i + 1, rating: p.rating });
+            changes.push({ name: name, delta: deltaB });
+          });
+
+          matchDetails.push({
+            index: m.index,
+            date: m.date,
+            label: m.label,
+            teamA: m.teamA,
+            teamB: m.teamB,
+            scoreA: m.scoreA,
+            scoreB: m.scoreB,
+            expectedA: expectedA,
+            changes: changes
+          });
+        }
+
+        state.players = playerMap;
+        state.matches = matchDetails;
+
+        if (state.chartVisiblePlayers.size === 0) {
+          getAllPlayersSorted().slice(0, 5).forEach(function (p) {
+            state.chartVisiblePlayers.add(p.name);
+          });
+        }
+
+        renderRankingTab();
+        renderMatchesTab();
+        renderChartTab();
+        syncTeamMembers(true);
+
+        if (!silent) {
+          showToast(matches.length + '試合のレーティングを計算しました！');
+          switchTab('tab-rank');
+        }
+        return true;
+      }
+
+      function getAllPlayersSorted() {
+        return Object.values(state.players).sort(function (a, b) {
+          return b.rating - a.rating;
+        });
+      }
+
+      function togglePlayerVisibility(name) {
+        if (state.hiddenPlayers.has(name)) state.hiddenPlayers.delete(name);
+        else state.hiddenPlayers.add(name);
+        saveHiddenToStorage();
+        renderRankingTab();
+      }
+
+      function renderRankingTab() {
+        var all = getAllPlayersSorted();
+        var chipsWrap = byId('visibilityChipsWrap');
+        var listWrap = byId('rankingListContainer');
+        var summaryEl = byId('visibilitySummaryText');
+
+        chipsWrap.innerHTML = '';
+        listWrap.innerHTML = '';
+
+        if (all.length === 0) {
+          chipsWrap.innerHTML = '<span style="font-size:11px;color:#94a3b8;">データがありません</span>';
+          listWrap.innerHTML = '<div class="card" style="text-align:center;color:#64748b;">「入力・計算」タブから対戦結果を計算してください。</div>';
+          return;
+        }
+
+        all.forEach(function (p) {
+          var isVis = !state.hiddenPlayers.has(p.name);
+          var btn = document.createElement('button');
+          btn.type = 'button';
+          btn.className = 'player-chip' + (isVis ? ' visible' : '');
+          btn.textContent = (isVis ? '👁️ ' : '🙈 ') + p.name;
+          btn.addEventListener('click', function () {
+            togglePlayerVisibility(p.name);
+          });
+          chipsWrap.appendChild(btn);
+        });
+
+        var visible = all.filter(function (p) { return !state.hiddenPlayers.has(p.name); });
+        summaryEl.textContent = visible.length + '名表示中 / 全' + all.length + '名';
+
+        if (visible.length === 0) {
+          listWrap.innerHTML = '<div class="card" style="text-align:center;color:#64748b;">表示中のプレイヤーがいません。上のチップをタップして表示に切り替えてください。</div>';
+          return;
+        }
+
+        visible.forEach(function (p, idx) {
+          var rank = idx + 1;
+          var topClass = rank === 1 ? ' top1' : (rank === 2 ? ' top2' : (rank === 3 ? ' top3' : ''));
+          var diff = p.rating - p.startRating;
+          var diffSign = diff > 0.05 ? '+' : '';
+          var diffClass = diff > 0.05 ? 'delta-plus' : (diff < -0.05 ? 'delta-minus' : 'delta-zero');
+          var winRate = p.matchesPlayed > 0 ? Math.round((p.wins / p.matchesPlayed) * 100) : 0;
+
+          var row = document.createElement('div');
+          row.className = 'rank-item' + topClass;
+          row.innerHTML =
+            '<div class="rank-num">' + rank + '</div>' +
+            '<div class="rank-info">' +
+              '<div class="rank-name">' + escapeHtml(p.name) + '</div>' +
+              '<div class="rank-stats">' + p.wins + '勝 ' + p.losses + '敗 (' + p.matchesPlayed + '戦・勝率 ' + winRate + '%)</div>' +
+            '</div>' +
+            '<div class="rank-score-box">' +
+              '<div class="rank-rate">' + p.rating.toFixed(1) + '</div>' +
+              '<span class="delta-badge ' + diffClass + '">' + diffSign + diff.toFixed(1) + '</span>' +
+            '</div>';
+
+          var hideBtn = document.createElement('button');
+          hideBtn.type = 'button';
+          hideBtn.className = 'row-hide-btn';
+          hideBtn.textContent = '🙈';
+          hideBtn.addEventListener('click', function () {
+            togglePlayerVisibility(p.name);
+          });
+          row.appendChild(hideBtn);
+          listWrap.appendChild(row);
+        });
+      }
+
+      function saveCurrentRates() {
+        var all = getAllPlayersSorted();
+        if (all.length === 0) {
+          showToast('保存するレートデータがありません');
+          return;
+        }
+        var next = Object.assign({}, state.savedRates);
+        all.forEach(function (p) {
+          next[p.name] = Number(p.rating.toFixed(2));
+        });
+        state.savedRates = next;
+        localStorage.setItem(STORAGE_KEYS.RATES, JSON.stringify(next));
+        updateSavedBadge();
+        syncTeamMembers(false);
+        showToast(all.length + '名の最新レートを保存しました！');
+      }
+
+      function copyRankingForLine() {
+        var visible = getAllPlayersSorted().filter(function (p) { return !state.hiddenPlayers.has(p.name); });
+        if (visible.length === 0) {
+          showToast('コピーする表示中メンバーがいません');
+          return;
+        }
+        var now = new Date();
+        var dateStr = now.getFullYear() + '/' + (now.getMonth() + 1) + '/' + now.getDate();
+        var text = '🎾 テニス イロレーティング順位 (' + dateStr + ')\n\n';
+        visible.forEach(function (p, i) {
+          var diff = p.rating - p.startRating;
+          var sign = diff > 0.05 ? '+' : '';
+          text += (i + 1) + '位 ' + p.name + ' : ' + p.rating.toFixed(1) + ' (' + sign + diff.toFixed(1) + ')\n';
+        });
+        copyTextToClipboard(text, '表示中ランキングをLINE用にコピーしました！');
+      }
+
+      function getLatestPoolForTeam() {
+        var pool = new Map();
+        Object.keys(state.savedRates).forEach(function (name) {
+          pool.set(name, { name: name, rating: Number(state.savedRates[name]), matchesPlayed: 0, isGuest: false });
+        });
+        Object.values(state.players).forEach(function (p) {
+          pool.set(p.name, { name: p.name, rating: Number(p.rating), matchesPlayed: p.matchesPlayed, isGuest: false });
+        });
+        Object.keys(state.teamGuests).forEach(function (name) {
+          if (!pool.has(name)) {
+            pool.set(name, { name: name, rating: Number(state.teamGuests[name]), matchesPlayed: 0, isGuest: true });
+          }
+        });
+        return Array.from(pool.values()).sort(function (a, b) { return b.rating - a.rating; });
+      }
+
+      function syncTeamMembers(autoSelectIfEmpty) {
+        var pool = getLatestPoolForTeam();
+        var validNames = new Set(pool.map(function (p) { return p.name; }));
+        state.teamSelected.forEach(function (n) {
+          if (!validNames.has(n)) state.teamSelected.delete(n);
+        });
+        if (autoSelectIfEmpty && state.teamSelected.size === 0 && pool.length > 0) {
+          pool.slice(0, 8).forEach(function (p) {
+            if (!state.hiddenPlayers.has(p.name)) state.teamSelected.add(p.name);
+          });
+        }
+        renderTeamMemberSelector();
+      }
+
+      function renderTeamMemberSelector() {
+        var pool = getLatestPoolForTeam();
+        var grid = byId('teamMemberGrid');
+        grid.innerHTML = '';
+
+        if (pool.length === 0) {
+          grid.innerHTML = '<div style="grid-column:1/-1;text-align:center;color:#94a3b8;font-size:12px;padding:12px;">メンバーがいません</div>';
+        } else {
+          pool.forEach(function (p) {
+            var sel = state.teamSelected.has(p.name);
+            var btn = document.createElement('button');
+            btn.type = 'button';
+            btn.className = 'member-card-btn' + (sel ? ' selected' : '');
+            btn.innerHTML =
+              '<div style="min-width:0;flex:1;">' +
+                '<div class="member-card-name">' + escapeHtml(p.name) + (p.isGuest ? ' (ゲスト)' : '') + '</div>' +
+                '<div class="member-card-rate">' + p.rating.toFixed(1) + '</div>' +
+              '</div>' +
+              '<div class="check-box-icon">' + (sel ? '✓' : '') + '</div>';
+            btn.addEventListener('click', function () {
+              if (state.teamSelected.has(p.name)) state.teamSelected.delete(p.name);
+              else state.teamSelected.add(p.name);
+              renderTeamMemberSelector();
+            });
+            grid.appendChild(btn);
+          });
+        }
+
+        var cnt = state.teamSelected.size;
+        byId('teamCountBadge').textContent = cnt + '名選択中';
+
+        var parityEl = byId('teamParityText');
+        var oddBox = byId('oddModeBox');
+        var doubleSel = byId('doublePlayerSelect');
+
+        if (cnt < 2) {
+          parityEl.textContent = '2名以上選択';
+          parityEl.style.color = '#64748b';
+          oddBox.style.display = 'none';
+        } else if (cnt % 2 === 0) {
+          parityEl.textContent = '偶数：' + (cnt / 2) + '名 vs ' + (cnt / 2) + '名';
+          parityEl.style.color = '#0f766e';
+          oddBox.style.display = 'none';
+        } else {
+          var slots = (cnt + 1) / 2;
+          parityEl.textContent = '奇数：片方チームで1名が2回出場 (' + slots + '枠 vs ' + slots + '枠)';
+          parityEl.style.color = '#b45309';
+          oddBox.style.display = 'block';
+
+          var prev = doubleSel.value;
+          var selectedMembers = pool.filter(function (p) { return state.teamSelected.has(p.name); });
+          doubleSel.innerHTML = '<option value="auto">自動選出 (合計レート差が最小)</option>';
+          selectedMembers.forEach(function (p) {
+            var opt = document.createElement('option');
+            opt.value = p.name;
+            opt.textContent = p.name + ' (' + p.rating.toFixed(1) + ')';
+            doubleSel.appendChild(opt);
+          });
+          if (prev === 'auto' || state.teamSelected.has(prev)) {
+            doubleSel.value = prev;
+          }
+        }
+      }
+
+      function updateTolerance(val) {
+        var num = Math.max(0, parseFloat(val) || 0);
+        state.teamTolerance = num;
+        byId('toleranceNumInput').value = num;
+        byId('toleranceSlider').value = Math.min(300, num);
+        saveSettingsToStorage();
+      }
+
+      function computeTeamSplit(showMsg) {
+        var pool = getLatestPoolForTeam();
+        var selected = pool.filter(function (p) { return state.teamSelected.has(p.name); });
+        if (selected.length < 2) {
+          if (showMsg) showToast('団体戦メンバーを2名以上選択してください');
+          return;
+        }
+
+        var tolerance = Math.max(0, parseFloat(byId('toleranceNumInput').value) || 0);
+        state.teamTolerance = tolerance;
+        saveSettingsToStorage();
+
+        var isOdd = selected.length % 2 === 1;
+        var forcedDouble = isOdd ? byId('doublePlayerSelect').value : 'auto';
+        var rawSolutions = [];
+
+        if (!isOdd) {
+          var items = selected.map(function (p) {
+            return { name: p.name, rating: p.rating, effectiveRating: p.rating, slots: 1, isDoubleSlot: false };
+          });
+          rawSolutions = partitionWeightedItems(items, selected.length / 2, null);
+        } else {
+          var targetSlots = (selected.length + 1) / 2;
+          var candidates = forcedDouble !== 'auto'
+            ? selected.filter(function (p) { return p.name === forcedDouble; })
+            : selected;
+
+          candidates.forEach(function (dbl) {
+            var items = selected.map(function (p) {
+              if (p.name === dbl.name) {
+                return { name: p.name, rating: p.rating, effectiveRating: p.rating * 2, slots: 2, isDoubleSlot: true };
+              }
+              return { name: p.name, rating: p.rating, effectiveRating: p.rating, slots: 1, isDoubleSlot: false };
+            });
+            var found = partitionWeightedItems(items, targetSlots, dbl);
+            for (var k = 0; k < found.length; k++) rawSolutions.push(found[k]);
+          });
+        }
+
+        rawSolutions.sort(function (a, b) { return a.diff - b.diff; });
+
+        var unique = [];
+        var seen = new Set();
+        for (var i = 0; i < rawSolutions.length; i++) {
+          var sol = rawSolutions[i];
+          var sigA = sol.teamA.map(function (m) { return m.name; }).sort().join(',');
+          var sigB = sol.teamB.map(function (m) { return m.name; }).sort().join(',');
+          var dblName = sol.doublePlayer ? sol.doublePlayer.name : '';
+          var key = [sigA, sigB].sort().join('|') + '#' + dblName;
+          if (!seen.has(key)) {
+            seen.add(key);
+            unique.push(sol);
+          }
+          if (unique.length >= 60) break;
+        }
+
+        var within = unique.filter(function (s) { return s.diff <= tolerance; });
+        state.teamSolutions = within.length > 0 ? within : unique.slice(0, 12);
+        state.teamSolutionIdx = 0;
+        renderTeamResult(within.length > 0);
+
+        if (showMsg) {
+          if (within.length > 0) {
+            showToast('許容範囲(±' + tolerance + ')内の候補が' + within.length + '件見つかりました');
+          } else {
+            showToast('許容範囲(±' + tolerance + ')を超えたため、最も差が小さい組み合わせを表示します');
+          }
+        }
+      }
+
+      function partitionWeightedItems(items, targetSlots, doublePlayer) {
+        var n = items.length;
+        var totalRating = items.reduce(function (s, x) { return s + x.effectiveRating; }, 0);
+        var res = [];
+
+        if (n <= 16) {
+          var sortedItems = items.slice().sort(function (a, b) {
+            return (b.slots - a.slots) || (b.rating - a.rating);
+          });
+          var teamA = [sortedItems[0]];
+          var teamB = [];
+
+          function dfs(idx, slotsA, slotsB, sumA) {
+            if (slotsA === targetSlots && slotsB === targetSlots) {
+              var sumB = totalRating - sumA;
+              var doubleTeam = null;
+              if (doublePlayer) {
+                doubleTeam = teamA.some(function (m) { return m.name === doublePlayer.name; }) ? 'A' : 'B';
+              }
+              res.push({
+                teamA: teamA.slice(),
+                teamB: teamB.slice(),
+                sumA: sumA,
+                sumB: sumB,
+                slotsA: slotsA,
+                slotsB: slotsB,
+                diff: Math.abs(sumA - sumB),
+                doublePlayer: doublePlayer,
+                doubleTeam: doubleTeam
+              });
+              return;
+            }
+            if (idx >= n) return;
+            var item = sortedItems[idx];
+            if (slotsA + item.slots <= targetSlots) {
+              teamA.push(item);
+              dfs(idx + 1, slotsA + item.slots, slotsB, sumA + item.effectiveRating);
+              teamA.pop();
+            }
+            if (slotsB + item.slots <= targetSlots) {
+              teamB.push(item);
+              dfs(idx + 1, slotsA, slotsB + item.slots, sumA);
+              teamB.pop();
+            }
+          }
+          dfs(1, sortedItems[0].slots, 0, sortedItems[0].effectiveRating);
+        } else {
+          for (var t = 0; t < 200; t++) {
+            var shuf = items.slice().sort(function () { return Math.random() - 0.5; });
+            var tA = [], tB = [], sA = 0, sB = 0, rA = 0;
+            for (var j = 0; j < shuf.length; j++) {
+              var it = shuf[j];
+              if (sA + it.slots <= targetSlots && (sA <= sB || sB + it.slots > targetSlots)) {
+                tA.push(it); sA += it.slots; rA += it.effectiveRating;
+              } else {
+                tB.push(it); sB += it.slots;
+              }
+            }
+            if (sA === targetSlots && sB === targetSlots) {
+              var rB = totalRating - rA;
+              var dTeam = doublePlayer ? (tA.some(function (m) { return m.name === doublePlayer.name; }) ? 'A' : 'B') : null;
+              res.push({
+                teamA: tA, teamB: tB, sumA: rA, sumB: rB, slotsA: sA, slotsB: sB,
+                diff: Math.abs(rA - rB), doublePlayer: doublePlayer, doubleTeam: dTeam
+              });
+            }
+          }
+        }
+        return res;
+      }
+
+      function renderTeamResult(isWithin) {
+        var area = byId('teamResultArea');
+        if (state.teamSolutions.length === 0) {
+          area.style.display = 'none';
+          return;
+        }
+        area.style.display = 'block';
+        var sol = state.teamSolutions[state.teamSolutionIdx];
+        var totalCands = state.teamSolutions.length;
+
+        var doubleHtml = '';
+        if (sol.doublePlayer) {
+          var teamLabel = sol.doubleTeam === 'A' ? '🔴 チームA' : '🔵 チームB';
+          doubleHtml =
+            '<div class="double-hero-banner">' +
+              '<div class="double-hero-badge">2回<br>出場</div>' +
+              '<div style="min-width:0;flex:1;">' +
+                '<div style="font-size:14px;font-weight:900;color:#78350f;">' +
+                  escapeHtml(sol.doublePlayer.name) +
+                  '<span style="font-size:11px;font-weight:800;margin-left:4px;">(レート ' + sol.doublePlayer.rating.toFixed(1) + ')</span>' +
+                '</div>' +
+                '<div style="font-size:11px;font-weight:800;color:#92400e;margin-top:2px;">' +
+                  teamLabel + ' 内で2回出場（×2枠分として計算・相手チームには重複なし）' +
+                '</div>' +
+              '</div>' +
+            '</div>';
+        }
+
+        function buildTeamCardHtml(cls, title, members, sumRate, totalSlots) {
+          var sorted = members.slice().sort(function (a, b) { return b.rating - a.rating; });
+          var avg = sumRate / totalSlots;
+          var rows = sorted.map(function (m, i) {
+            return '<div class="team-member-row' + (m.isDoubleSlot ? ' is-double-row' : '') + '">' +
+              '<div>' +
+                '<span style="color:#94a3b8;font-weight:800;margin-right:6px;">' + (i + 1) + '.</span>' +
+                '<strong>' + escapeHtml(m.name) + '</strong>' +
+                (m.isDoubleSlot ? '<span class="double-tag">×2枠 (2回出場)</span>' : '') +
+              '</div>' +
+              '<div style="text-align:right;">' +
+                '<span style="font-weight:800;color:#0f172a;">' + m.effectiveRating.toFixed(1) + '</span>' +
+                (m.isDoubleSlot ? '<div style="font-size:10px;color:#b45309;font-weight:700;">(' + m.rating.toFixed(1) + '×2)</div>' : '') +
+              '</div>' +
+            '</div>';
+          }).join('');
+
+          return '<div class="team-box ' + cls + '">' +
+            '<div class="team-box-head">' +
+              '<div><strong style="font-size:14px;">' + title + '</strong><span style="font-size:11px;margin-left:6px;opacity:0.9;">(' + members.length + '名 / 計' + totalSlots + '枠)</span></div>' +
+              '<div style="text-align:right;"><div style="font-size:10px;opacity:0.85;">合計レート</div><strong style="font-size:16px;">' + sumRate.toFixed(1) + '</strong></div>' +
+            '</div>' +
+            '<div>' + rows + '</div>' +
+            '<div style="background:#f8fafc;padding:7px 12px;font-size:11px;color:#64748b;display:flex;justify-content:space-between;border-top:1px solid #f1f5f9;">' +
+              '<span>1枠平均レート</span><strong style="color:#0f172a;">' + avg.toFixed(1) + '</strong>' +
+            '</div>' +
+          '</div>';
+        }
+
+        var badgeHtml = isWithin
+          ? '<span style="padding:3px 9px;border-radius:999px;background:#dcfce7;color:#15803d;font-size:11px;font-weight:800;">許容範囲内 (±' + state.teamTolerance + '以内)</span>'
+          : '<span style="padding:3px 9px;border-radius:999px;background:#fee2e2;color:#b91c1c;font-size:11px;font-weight:800;">許容範囲外・最善案</span>';
+
+        area.innerHTML =
+          '<div class="card">' +
+            '<div class="card-header">' +
+              '<div>' +
+                '<div style="font-size:11px;color:#64748b;font-weight:700;">両チームの合計レート差</div>' +
+                '<div style="font-size:22px;font-weight:900;color:#0f172a;">' + sol.diff.toFixed(1) + ' <span style="font-size:12px;color:#64748b;">pt差</span></div>' +
+              '</div>' +
+              '<div style="text-align:right;">' + badgeHtml + '<div style="font-size:11px;color:#64748b;font-weight:700;margin-top:4px;">候補 ' + (state.teamSolutionIdx + 1) + ' / ' + totalCands + '</div></div>' +
+            '</div>' +
+            '<div class="grid-2">' +
+              '<button type="button" id="btnNextTeamSol" class="btn btn-soft-gray">🔄 別パターン (' + (state.teamSolutionIdx + 1) + '/' + totalCands + ')</button>' +
+              '<button type="button" id="btnCopyTeamLine" class="btn btn-primary">📋 LINE用にコピー</button>' +
+            '</div>' +
+          '</div>' +
+          doubleHtml +
+          buildTeamCardHtml('team-a', '🔴 チームA', sol.teamA, sol.sumA, sol.slotsA) +
+          buildTeamCardHtml('team-b', '🔵 チームB', sol.teamB, sol.sumB, sol.slotsB);
+
+        byId('btnNextTeamSol').addEventListener('click', function () {
+          if (state.teamSolutions.length <= 1) {
+            showToast('他の候補パターンはありません');
+            return;
+          }
+          state.teamSolutionIdx = (state.teamSolutionIdx + 1) % state.teamSolutions.length;
+          var nextSol = state.teamSolutions[state.teamSolutionIdx];
+          renderTeamResult(nextSol.diff <= state.teamTolerance);
+        });
+
+        byId('btnCopyTeamLine').addEventListener('click', function () {
+          var s = state.teamSolutions[state.teamSolutionIdx];
+          var now = new Date();
+          var dStr = now.getFullYear() + '/' + (now.getMonth() + 1) + '/' + now.getDate();
+          var txt = '🎾 団体戦 チーム分け結果 (' + dStr + ')\n';
+          txt += '合計レート差: ' + s.diff.toFixed(1) + 'pt (許容 ±' + state.teamTolerance + ')\n';
+          if (s.doublePlayer) {
+            var tName = s.doubleTeam === 'A' ? 'チームA' : 'チームB';
+            txt += '⭐ 2回出場枠: ' + s.doublePlayer.name + '（' + tName + '内で2回出場）\n';
+          }
+          txt += '\n【🔴 チームA】合計: ' + s.sumA.toFixed(1) + ' (' + s.slotsA + '枠)\n';
+          s.teamA.slice().sort(function (a, b) { return b.rating - a.rating; }).forEach(function (m) {
+            txt += '・' + m.name + ' (' + m.rating.toFixed(1) + ')' + (m.isDoubleSlot ? ' [×2枠・2回出場]' : '') + '\n';
+          });
+          txt += '\n【🔵 チームB】合計: ' + s.sumB.toFixed(1) + ' (' + s.slotsB + '枠)\n';
+          s.teamB.slice().sort(function (a, b) { return b.rating - a.rating; }).forEach(function (m) {
+            txt += '・' + m.name + ' (' + m.rating.toFixed(1) + ')' + (m.isDoubleSlot ? ' [×2枠・2回出場]' : '') + '\n';
+          });
+          copyTextToClipboard(txt, '団体戦チーム分けをLINE用にコピーしました！');
+        });
+      }
+
+      function renderMatchesTab() {
+        var summary = byId('matchCountSummary');
+        var wrap = byId('matchesListContainer');
+        summary.textContent = '全 ' + state.matches.length + ' 試合';
+
+        if (state.matches.length === 0) {
+          wrap.innerHTML = '<div class="card" style="text-align:center;color:#64748b;">試合データがありません</div>';
+          return;
+        }
+
+        var list = state.matchNewestFirst ? state.matches.slice().reverse() : state.matches.slice();
+        var html = '';
+        var lastDate = '';
+
+        list.forEach(function (m) {
+          if (m.date !== lastDate) {
+            lastDate = m.date;
+            html += '<div class="date-divider">📅 ' + escapeHtml(m.date) + '</div>';
+          }
+          var probA = Math.round(m.expectedA * 100);
+          var badges = m.changes.map(function (c) {
+            var sign = c.delta >= 0 ? '+' : '';
+            var cls = c.delta >= 0 ? 'delta-plus' : 'delta-minus';
+            return '<span class="delta-badge ' + cls + '">' + escapeHtml(c.name) + ' ' + sign + c.delta.toFixed(1) + '</span>';
+          }).join(' ');
+
+          html +=
+            '<div class="match-card">' +
+              '<div style="display:flex;justify-content:space-between;font-size:11px;color:#64748b;font-weight:700;">' +
+                '<span>#' + m.index + ' ' + escapeHtml(m.label) + '</span>' +
+                '<span>勝率予測 ' + probA + '% vs ' + (100 - probA) + '%</span>' +
+              '</div>' +
+              '<div class="match-vs-row">' +
+                '<div style="flex:1;color:' + (m.scoreA > m.scoreB ? '#0f766e' : '#475569') + ';">' + escapeHtml(m.teamA.join(' & ')) + '</div>' +
+                '<div class="score-pill">' + m.scoreA + ' - ' + m.scoreB + '</div>' +
+                '<div style="flex:1;text-align:right;color:' + (m.scoreB > m.scoreA ? '#0f766e' : '#475569') + ';">' + escapeHtml(m.teamB.join(' & ')) + '</div>' +
+              '</div>' +
+              '<div style="display:flex;flex-wrap:wrap;gap:4px;margin-top:6px;">' + badges + '</div>' +
+            '</div>';
+        });
+        wrap.innerHTML = html;
+      }
+
+      function renderChartTab() {
+        var all = getAllPlayersSorted();
+        var chipsWrap = byId('chartChipsWrap');
+        chipsWrap.innerHTML = '';
+
+        all.forEach(function (p, idx) {
+          var active = state.chartVisiblePlayers.has(p.name);
+          var color = CHART_COLORS[idx % CHART_COLORS.length];
+          var btn = document.createElement('button');
+          btn.type = 'button';
+          btn.className = 'player-chip' + (active ? ' visible' : '');
+          if (active) {
+            btn.style.borderColor = color;
+            btn.style.color = color;
+            btn.style.background = '#fff';
+          }
+          btn.textContent = '● ' + p.name;
+          btn.addEventListener('click', function () {
+            if (state.chartVisiblePlayers.has(p.name)) state.chartVisiblePlayers.delete(p.name);
+            else state.chartVisiblePlayers.add(p.name);
+            renderChartTab();
+          });
+          chipsWrap.appendChild(btn);
+        });
+        drawEloChart();
+      }
+
+      function drawEloChart() {
+        var canvas = byId('eloCanvas');
+        if (!canvas) return;
+        var rect = canvas.parentElement.getBoundingClientRect();
+        var dpr = window.devicePixelRatio || 1;
+        canvas.width = Math.max(280, rect.width) * dpr;
+        canvas.height = 280 * dpr;
+
+        var ctx = canvas.getContext('2d');
+        ctx.scale(dpr, dpr);
+        var W = canvas.width / dpr;
+        var H = canvas.height / dpr;
+        ctx.clearRect(0, 0, W, H);
+
+        var all = getAllPlayersSorted();
+        var targets = all.filter(function (p) { return state.chartVisiblePlayers.has(p.name); });
+        if (targets.length === 0) {
+          ctx.fillStyle = '#94a3b8';
+          ctx.font = '12px sans-serif';
+          ctx.textAlign = 'center';
+          ctx.fillText('上のプレイヤーチップを選択すると推移が表示されます', W / 2, H / 2);
+          return;
+        }
+
+        var minRate = Infinity, maxRate = -Infinity, maxStep = 1;
+        targets.forEach(function (p) {
+          p.history.forEach(function (h) {
+            if (h.rating < minRate) minRate = h.rating;
+            if (h.rating > maxRate) maxRate = h.rating;
+            if (h.step > maxStep) maxStep = h.step;
+          });
+        });
+
+        var pad = Math.max(15, (maxRate - minRate) * 0.12);
+        minRate = Math.floor((minRate - pad) / 10) * 10;
+        maxRate = Math.ceil((maxRate + pad) / 10) * 10;
+        if (maxRate === minRate) maxRate += 20;
+
+        var margin = { top: 16, right: 16, bottom: 26, left: 42 };
+        var plotW = W - margin.left - margin.right;
+        var plotH = H - margin.top - margin.bottom;
+
+        ctx.strokeStyle = '#e2e8f0';
+        ctx.lineWidth = 1;
+        ctx.fillStyle = '#64748b';
+        ctx.font = '10px sans-serif';
+        ctx.textAlign = 'right';
+
+        for (var i = 0; i <= 4; i++) {
+          var y = margin.top + (plotH * i) / 4;
+          var val = Math.round(maxRate - ((maxRate - minRate) * i) / 4);
+          ctx.beginPath();
+          ctx.moveTo(margin.left, y);
+          ctx.lineTo(W - margin.right, y);
+          ctx.stroke();
+          ctx.fillText(String(val), margin.left - 6, y + 3);
+        }
+
+        all.forEach(function (p, idx) {
+          if (!state.chartVisiblePlayers.has(p.name)) return;
+          var color = CHART_COLORS[idx % CHART_COLORS.length];
+          ctx.strokeStyle = color;
+          ctx.fillStyle = color;
+          ctx.lineWidth = 2;
+          ctx.beginPath();
+          p.history.forEach(function (pt, j) {
+            var x = margin.left + (plotW * pt.step) / Math.max(1, maxStep);
+            var py = margin.top + plotH - ((pt.rating - minRate) / (maxRate - minRate)) * plotH;
+            if (j === 0) ctx.moveTo(x, py);
+            else ctx.lineTo(x, py);
+          });
+          ctx.stroke();
+        });
+      }
+
+      function renderEditModalList() {
+        var list = byId('editModalList');
+        list.innerHTML = '';
+        var entries = Object.entries(modalDraftRates).sort(function (a, b) { return b[1] - a[1]; });
+        if (entries.length === 0) {
+          list.innerHTML = '<div style="text-align:center;color:#94a3b8;font-size:12px;padding:10px;">メンバーがいません</div>';
+          return;
+        }
+        entries.forEach(function (pair) {
+          var name = pair[0], rate = pair[1];
+          var row = document.createElement('div');
+          row.style.cssText = 'display:flex;align-items:center;gap:6px;background:#f8fafc;padding:6px 8px;border-radius:10px;border:1px solid #e2e8f0;';
+
+          var span = document.createElement('span');
+          span.style.cssText = 'flex:1;font-size:12px;font-weight:800;';
+          span.textContent = name;
+
+          var inp = document.createElement('input');
+          inp.type = 'number';
+          inp.className = 'num-input';
+          inp.style.cssText = 'width:82px;text-align:right;';
+          inp.value = rate;
+          inp.addEventListener('change', function () {
+            modalDraftRates[name] = parseFloat(inp.value) || 1500;
+          });
+
+          var delBtn = document.createElement('button');
+          delBtn.type = 'button';
+          delBtn.className = 'btn btn-soft-red btn-sm';
+          delBtn.textContent = '削除';
+          delBtn.addEventListener('click', function () {
+            delete modalDraftRates[name];
+            renderEditModalList();
+          });
+
+          row.appendChild(span);
+          row.appendChild(inp);
+          row.appendChild(delBtn);
+          list.appendChild(row);
+        });
+      }
+
+      function bindAllEvents() {
+        var navBtns = document.querySelectorAll('#bottomNav .nav-btn');
+        for (var i = 0; i < navBtns.length; i++) {
+          (function (btn) {
+            btn.addEventListener('click', function () {
+              switchTab(btn.getAttribute('data-tab'));
+            });
+          })(navBtns[i]);
+        }
+
+        byId('btnRunCalc').addEventListener('click', function () {
+          runCalculation(false);
+        });
+
+        byId('btnLoadSample').addEventListener('click', function () {
+          byId('matchInputText').value = SAMPLE_MATCH_TEXT;
+          runCalculation(false);
+        });
+
+        byId('btnClearText').addEventListener('click', function () {
+          byId('matchInputText').value = '';
+          showToast('入力欄をクリアしました');
+        });
+
+        byId('btnPasteOverwrite').addEventListener('click', function () {
+          if (navigator.clipboard && navigator.clipboard.readText) {
+            navigator.clipboard.readText().then(function (t) {
+              if (!t) { showToast('クリップボードが空です'); return; }
+              byId('matchInputText').value = t.trim();
+              showToast('貼り付けました');
+            }).catch(function () {
+              showToast('入力欄を長押しして「貼り付け」を選択してください');
+            });
+          } else {
+            showToast('入力欄を長押しして「貼り付け」を選択してください');
+          }
+        });
+
+        byId('btnPasteAppend').addEventListener('click', function () {
+          if (navigator.clipboard && navigator.clipboard.readText) {
+            navigator.clipboard.readText().then(function (t) {
+              if (!t) { showToast('クリップボードが空です'); return; }
+              var el = byId('matchInputText');
+              el.value = el.value.trim() ? (el.value.trim() + '\n\n' + t.trim()) : t.trim();
+              showToast('末尾に追記しました');
+            }).catch(function () {
+              showToast('入力欄を長押しして「貼り付け」を選択してください');
+            });
+          } else {
+            showToast('入力欄を長押しして「貼り付け」を選択してください');
+          }
+        });
+
+        byId('settingsDrawerHeader').addEventListener('click', function () {
+          state.settingsDrawerOpen = !state.settingsDrawerOpen;
+          byId('settingsDrawerBody').style.display = state.settingsDrawerOpen ? 'block' : 'none';
+          byId('settingsToggleLabel').textContent = state.settingsDrawerOpen ? '閉じる ▲' : '開く ▼';
+        });
+
+        byId('modeResetBtn').addEventListener('click', function () { setCalcMode('reset'); });
+        byId('modeAccBtn').addEventListener('click', function () { setCalcMode('accumulate'); });
+        byId('initRatingInput').addEventListener('change', saveSettingsToStorage);
+        byId('kFactorInput').addEventListener('change', saveSettingsToStorage);
+        byId('marginBonusSelect').addEventListener('change', saveSettingsToStorage);
+
+        byId('toggleVisPanelBtn').addEventListener('click', function () {
+          state.visDrawerOpen = !state.visDrawerOpen;
+          byId('visibilityDrawerBody').style.display = state.visDrawerOpen ? 'block' : 'none';
+          byId('toggleVisPanelBtn').textContent = state.visDrawerOpen ? '閉じる ▲' : '開く ▼';
+        });
+
+        byId('btnVisAll').addEventListener('click', function () {
+          state.hiddenPlayers.clear();
+          saveHiddenToStorage();
+          renderRankingTab();
+        });
+
+        byId('btnVisNone').addEventListener('click', function () {
+          getAllPlayersSorted().forEach(function (p) { state.hiddenPlayers.add(p.name); });
+          saveHiddenToStorage();
+          renderRankingTab();
+        });
+
+        byId('btnVisActive').addEventListener('click', function () {
+          getAllPlayersSorted().forEach(function (p) {
+            if (p.matchesPlayed > 0) state.hiddenPlayers.delete(p.name);
+            else state.hiddenPlayers.add(p.name);
+          });
+          saveHiddenToStorage();
+          renderRankingTab();
+        });
+
+        byId('btnSaveRates').addEventListener('click', saveCurrentRates);
+        byId('btnCopyRankLine').addEventListener('click', copyRankingForLine);
+
+        byId('btnOpenEditModal').addEventListener('click', function () {
+          modalDraftRates = Object.assign({}, state.savedRates);
+          Object.values(state.players).forEach(function (p) {
+            if (modalDraftRates[p.name] === undefined) modalDraftRates[p.name] = Number(p.rating.toFixed(2));
+          });
+          renderEditModalList();
+          byId('editModal').classList.add('open');
+        });
+
+        byId('btnCloseEditModal').addEventListener('click', function () {
+          byId('editModal').classList.remove('open');
+        });
+
+        byId('btnAddManualMember').addEventListener('click', function () {
+          var name = byId('newMemberNameInput').value.trim();
+          var rate = parseFloat(byId('newMemberRateInput').value) || 1500;
+          if (!name) return;
+          modalDraftRates[name] = rate;
+          byId('newMemberNameInput').value = '';
+          renderEditModalList();
+        });
+
+        byId('btnCommitEditRates').addEventListener('click', function () {
+          state.savedRates = Object.assign({}, modalDraftRates);
+          localStorage.setItem(STORAGE_KEYS.RATES, JSON.stringify(state.savedRates));
+          updateSavedBadge();
+          syncTeamMembers(false);
+          byId('editModal').classList.remove('open');
+          showToast('保存レートを更新しました');
+        });
+
+        byId('btnResetSavedRates').addEventListener('click', function () {
+          state.savedRates = {};
+          localStorage.removeItem(STORAGE_KEYS.RATES);
+          modalDraftRates = {};
+          updateSavedBadge();
+          renderEditModalList();
+          showToast('保存データを初期化しました');
+        });
+
+        byId('btnTeamAll').addEventListener('click', function () {
+          state.teamSelected.clear();
+          getLatestPoolForTeam().forEach(function (p) { state.teamSelected.add(p.name); });
+          renderTeamMemberSelector();
+        });
+
+        byId('btnTeamVis').addEventListener('click', function () {
+          state.teamSelected.clear();
+          getLatestPoolForTeam().forEach(function (p) {
+            if (!state.hiddenPlayers.has(p.name)) state.teamSelected.add(p.name);
+          });
+          renderTeamMemberSelector();
+        });
+
+        byId('btnTeamAct').addEventListener('click', function () {
+          state.teamSelected.clear();
+          getLatestPoolForTeam().forEach(function (p) {
+            if (p.matchesPlayed > 0) state.teamSelected.add(p.name);
+          });
+          renderTeamMemberSelector();
+        });
+
+        byId('btnTeamNone').addEventListener('click', function () {
+          state.teamSelected.clear();
+          renderTeamMemberSelector();
+        });
+
+        byId('btnAddGuest').addEventListener('click', function () {
+          var name = byId('guestNameInput').value.trim();
+          var rate = parseFloat(byId('guestRateInput').value) || 1500;
+          if (!name) { showToast('ゲスト名を入力してください'); return; }
+          state.teamGuests[name] = rate;
+          state.teamSelected.add(name);
+          byId('guestNameInput').value = '';
+          renderTeamMemberSelector();
+          showToast('ゲスト「' + name + '」を追加しました');
+        });
+
+        byId('toleranceNumInput').addEventListener('input', function () {
+          updateTolerance(this.value);
+        });
+
+        byId('toleranceSlider').addEventListener('input', function () {
+          updateTolerance(this.value);
+        });
+
+        var tolBtns = document.querySelectorAll('#tolPresetRow button');
+        for (var t = 0; t < tolBtns.length; t++) {
+          (function (btn) {
+            btn.addEventListener('click', function () {
+              updateTolerance(btn.getAttribute('data-tol'));
+              if (state.teamSelected.size >= 2) computeTeamSplit(false);
+            });
+          })(tolBtns[t]);
+        }
+
+        byId('doublePlayerSelect').addEventListener('change', function () {
+          computeTeamSplit(true);
+        });
+
+        byId('btnRunTeamSplit').addEventListener('click', function () {
+          computeTeamSplit(true);
+        });
+
+        byId('matchSortOrderBtn').addEventListener('click', function () {
+          state.matchNewestFirst = !state.matchNewestFirst;
+          this.textContent = state.matchNewestFirst ? '新しい順 ↓' : '古い順 ↑';
+          renderMatchesTab();
+        });
+
+        window.addEventListener('resize', function () {
+          if (byId('tab-chart').classList.contains('active')) drawEloChart();
+        });
+      }
+
+      function init() {
+        bindAllEvents();
+        loadLocalStorage();
+        setupPwaManifest();
+
+        var shared = extractSharedQueryText();
+        var inputEl = byId('matchInputText');
+        if (shared) {
+          inputEl.value = shared;
+          runCalculation(true);
+          showToast('LINE共有から対戦データを取り込みました！');
+          switchTab('tab-rank');
+        } else {
+          var saved = localStorage.getItem(STORAGE_KEYS.LAST_INPUT);
+          inputEl.value = (saved && saved.trim()) ? saved : SAMPLE_MATCH_TEXT;
+          runCalculation(true);
+        }
+      }
+
+      if (document.readyState === 'loading') {
+        document.addEventListener('DOMContentLoaded', init);
+      } else {
+        init();
+      }
+    })();
+  </script>
+</body>
+</html>
