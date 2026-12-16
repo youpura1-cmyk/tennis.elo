@@ -109,6 +109,10 @@
     .rank-info { flex: 1; min-width: 0; }
     .rank-name { font-size: 14px; font-weight: 800; color: #0f172a; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
     .rank-stats { font-size: 11px; color: #64748b; }
+    .last-date-tag {
+      display: inline-block; margin-left: 4px; padding: 1px 5px; border-radius: 5px;
+      background: #f1f5f9; color: #475569; font-size: 10px; font-weight: 700;
+    }
     .rank-score-box { text-align: right; flex-shrink: 0; }
     .rank-rate { font-size: 16px; font-weight: 900; color: #0f766e; font-variant-numeric: tabular-nums; }
     .delta-badge { display: inline-block; font-size: 10px; font-weight: 800; padding: 1px 6px; border-radius: 6px; }
@@ -217,7 +221,7 @@
         <div class="card-header">
           <div>
             <h2 class="card-title">📋 対戦結果テキスト入力</h2>
-            <p class="card-desc">LINEトーク履歴や試合結果を貼り付け（シングルス・ダブルス両対応）</p>
+            <p class="card-desc">LINEトーク履歴や試合結果を貼り付け（日付順自動ソート対応）</p>
           </div>
         </div>
         <textarea id="matchInputText" class="textarea-input" placeholder="ここに対戦結果テキストを貼り付けてください..."></textarea>
@@ -275,6 +279,7 @@
         <div id="visibilityDrawerBody">
           <div class="btn-row" style="margin-bottom:8px;">
             <button type="button" id="btnVisAll" class="btn btn-soft-teal btn-sm">全員表示</button>
+            <button type="button" id="btnVisRecentMonth" class="btn btn-soft-blue btn-sm">📅 直近1カ月不参加を非表示</button>
             <button type="button" id="btnVisActive" class="btn btn-soft-amber btn-sm">今回試合参加者のみ表示</button>
             <button type="button" id="btnVisNone" class="btn btn-soft-gray btn-sm">全員非表示</button>
           </div>
@@ -308,6 +313,7 @@
         <div class="btn-row" style="margin-bottom:8px;">
           <button type="button" id="btnTeamAll" class="btn btn-soft-teal btn-sm">全員選択</button>
           <button type="button" id="btnTeamVis" class="btn btn-soft-blue btn-sm">ランキング表示中のみ</button>
+          <button type="button" id="btnTeamRecentMonth" class="btn btn-soft-blue btn-sm">📅 直近1カ月参加者</button>
           <button type="button" id="btnTeamAct" class="btn btn-soft-amber btn-sm">今回試合参加者</button>
           <button type="button" id="btnTeamNone" class="btn btn-soft-gray btn-sm">選択解除</button>
         </div>
@@ -378,7 +384,7 @@
         <div class="card-header">
           <div>
             <h2 class="card-title">📈 プレイヤー別レート推移</h2>
-            <p class="card-desc">チップをタップしてグラフ表示メンバーを切り替え</p>
+            <p class="card-desc">チップをタップしてグラフ表示メンバーを切り替え（日付時系列順）</p>
           </div>
         </div>
         <div id="chartChipsWrap" class="chip-wrap" style="margin-bottom:12px;"></div>
@@ -1297,11 +1303,14 @@
       ];
       var SAMPLE_MATCH_TEXT = SAMPLE_LINES.join('\n');
 
+      var ONE_MONTH_MS = 31 * 24 * 60 * 60 * 1000;
+
       var state = {
         calcMode: 'reset',
         savedRates: {},
         players: {},
         matches: [],
+        latestMatchTs: null,
         hiddenPlayers: new Set(),
         visDrawerOpen: true,
         settingsDrawerOpen: false,
@@ -1330,7 +1339,7 @@
         clearTimeout(toastTimer);
         toastTimer = setTimeout(function () {
           el.classList.remove('show');
-        }, 2600);
+        }, 2800);
       }
 
       function escapeHtml(str) {
@@ -1355,6 +1364,31 @@
           showToast('コピーに失敗しました');
         }
         document.body.removeChild(ta);
+      }
+
+      function parseDateToTimestamp(dateStr, fallbackYear) {
+        if (!dateStr) return null;
+        var ymd = dateStr.match(/(\d{4})[\/\-](\d{1,2})[\/\-](\d{1,2})/);
+        if (ymd) {
+          var y = parseInt(ymd[1], 10);
+          var m = parseInt(ymd[2], 10) - 1;
+          var d = parseInt(ymd[3], 10);
+          return new Date(y, m, d).getTime();
+        }
+        var md = dateStr.match(/^(\d{1,2})[\/\-](\d{1,2})/);
+        if (md) {
+          var yr = fallbackYear || new Date().getFullYear();
+          var m2 = parseInt(md[1], 10) - 1;
+          var d2 = parseInt(md[2], 10);
+          return new Date(yr, m2, d2).getTime();
+        }
+        return null;
+      }
+
+      function formatShortDateFromTs(ts) {
+        if (ts === null || ts === undefined || isNaN(ts)) return '';
+        var d = new Date(ts);
+        return (d.getMonth() + 1) + '/' + d.getDate();
       }
 
       function switchTab(tabId) {
@@ -1477,9 +1511,11 @@
         var lines = rawText.split(/\r?\n/);
         var parsed = [];
         var currentDate = '日程未指定';
+        var currentYear = new Date().getFullYear();
+        var currentDateTs = null;
         var currentLabel = '';
 
-        var dateRegex = /^(\d{4}[\/\-]\d{1,2}[\/\-]\d{1,2}(?:[（(][^）)]+[）)])?(?:\s*[^\d\s：:]+)?)/;
+        var dateRegex = /^((?:\d{4}[\/\-])?\d{1,2}[\/\-]\d{1,2}(?:[（(][^）)]+[）)])?(?:\s*[^\d\s：:]+)?)/;
         var headerRegex = /^[【\[](.+?試合.*?)[】\]]/;
         var matchRegex = /^(?:([A-Za-z0-9１-９]+)[:：]\s*)?(.+?)\s+(?:VS|vs|Vs|ｖｓ)\s+(.+?)\s*[（(]\s*(\d+)\s*[-－ー〜~]\s*(\d+)\s*[）)]/;
 
@@ -1488,8 +1524,11 @@
           if (!line || /^https?:\/\//i.test(line)) continue;
 
           var dMatch = line.match(dateRegex);
-          if (dMatch && line.indexOf('\t') === -1) {
+          if (dMatch && line.indexOf('\t') === -1 && !matchRegex.test(line)) {
             currentDate = dMatch[1].trim();
+            var yMatch = currentDate.match(/^(\d{4})[\/\-]/);
+            if (yMatch) currentYear = parseInt(yMatch[1], 10);
+            currentDateTs = parseDateToTimestamp(currentDate, currentYear);
             continue;
           }
           var hMatch = line.match(headerRegex);
@@ -1508,8 +1547,9 @@
             if (teamA.length > 0 && teamB.length > 0) {
               var lbl = currentLabel || ('第' + (parsed.length + 1) + '試合');
               parsed.push({
-                index: parsed.length + 1,
+                rawOrder: parsed.length,
                 date: currentDate,
+                dateTs: currentDateTs,
                 label: court + lbl,
                 teamA: teamA,
                 teamB: teamB,
@@ -1518,6 +1558,22 @@
               });
             }
           }
+        }
+
+        // 日付の昇順（古い日付 → 新しい日付、同日内は元の登場順）にソート
+        parsed.sort(function (a, b) {
+          var hasA = a.dateTs !== null && !isNaN(a.dateTs);
+          var hasB = b.dateTs !== null && !isNaN(b.dateTs);
+          if (hasA && hasB && a.dateTs !== b.dateTs) {
+            return a.dateTs - b.dateTs;
+          }
+          if (hasA && !hasB) return -1;
+          if (!hasA && hasB) return 1;
+          return a.rawOrder - b.rawOrder;
+        });
+
+        for (var k = 0; k < parsed.length; k++) {
+          parsed[k].index = k + 1;
         }
         return parsed;
       }
@@ -1537,6 +1593,7 @@
         var kFactor = parseFloat(byId('kFactorInput').value) || 32;
         var useMargin = byId('marginBonusSelect').value === 'on';
         var playerMap = {};
+        var latestTs = null;
 
         function ensurePlayer(name) {
           if (!playerMap[name]) {
@@ -1551,7 +1608,9 @@
               losses: 0,
               draws: 0,
               matchesPlayed: 0,
-              history: [{ step: 0, rating: base }]
+              lastMatchTs: null,
+              lastMatchDate: '',
+              history: [{ step: 0, rating: base, dateTs: null, dateStr: '開始' }]
             };
           }
           return playerMap[name];
@@ -1564,6 +1623,10 @@
         var matchDetails = [];
         for (var i = 0; i < matches.length; i++) {
           var m = matches[i];
+          if (m.dateTs !== null && (latestTs === null || m.dateTs > latestTs)) {
+            latestTs = m.dateTs;
+          }
+
           m.teamA.forEach(ensurePlayer);
           m.teamB.forEach(ensurePlayer);
 
@@ -1596,10 +1659,14 @@
             var p = playerMap[name];
             p.rating += deltaA;
             p.matchesPlayed++;
+            if (m.dateTs !== null && (p.lastMatchTs === null || m.dateTs >= p.lastMatchTs)) {
+              p.lastMatchTs = m.dateTs;
+              p.lastMatchDate = formatShortDateFromTs(m.dateTs);
+            }
             if (actualA === 1) p.wins++;
             else if (actualA === 0) p.losses++;
             else p.draws++;
-            p.history.push({ step: i + 1, rating: p.rating });
+            p.history.push({ step: i + 1, rating: p.rating, dateTs: m.dateTs, dateStr: m.date });
             changes.push({ name: name, delta: deltaA });
           });
 
@@ -1607,16 +1674,21 @@
             var p = playerMap[name];
             p.rating += deltaB;
             p.matchesPlayed++;
+            if (m.dateTs !== null && (p.lastMatchTs === null || m.dateTs >= p.lastMatchTs)) {
+              p.lastMatchTs = m.dateTs;
+              p.lastMatchDate = formatShortDateFromTs(m.dateTs);
+            }
             if (actualB === 1) p.wins++;
             else if (actualB === 0) p.losses++;
             else p.draws++;
-            p.history.push({ step: i + 1, rating: p.rating });
+            p.history.push({ step: i + 1, rating: p.rating, dateTs: m.dateTs, dateStr: m.date });
             changes.push({ name: name, delta: deltaB });
           });
 
           matchDetails.push({
             index: m.index,
             date: m.date,
+            dateTs: m.dateTs,
             label: m.label,
             teamA: m.teamA,
             teamB: m.teamB,
@@ -1629,6 +1701,7 @@
 
         state.players = playerMap;
         state.matches = matchDetails;
+        state.latestMatchTs = latestTs;
 
         if (state.chartVisiblePlayers.size === 0) {
           getAllPlayersSorted().slice(0, 5).forEach(function (p) {
@@ -1642,10 +1715,25 @@
         syncTeamMembers(true);
 
         if (!silent) {
-          showToast(matches.length + '試合のレーティングを計算しました！');
+          showToast(matches.length + '試合を日付順にソートして計算しました！');
           switchTab('tab-rank');
         }
         return true;
+      }
+
+      function getReferenceLatestTs() {
+        if (state.latestMatchTs !== null && !isNaN(state.latestMatchTs)) {
+          return state.latestMatchTs;
+        }
+        var now = new Date();
+        return new Date(now.getFullYear(), now.getMonth(), now.getDate()).getTime();
+      }
+
+      function isPlayerActiveWithinLastMonth(playerObj, refTs) {
+        if (!playerObj || playerObj.lastMatchTs === null || isNaN(playerObj.lastMatchTs)) {
+          return false;
+        }
+        return (refTs - playerObj.lastMatchTs) <= ONE_MONTH_MS;
       }
 
       function getAllPlayersSorted() {
@@ -1703,6 +1791,7 @@
           var diffSign = diff > 0.05 ? '+' : '';
           var diffClass = diff > 0.05 ? 'delta-plus' : (diff < -0.05 ? 'delta-minus' : 'delta-zero');
           var winRate = p.matchesPlayed > 0 ? Math.round((p.wins / p.matchesPlayed) * 100) : 0;
+          var lastDateHtml = p.lastMatchDate ? '<span class="last-date-tag">最終: ' + escapeHtml(p.lastMatchDate) + '</span>' : '';
 
           var row = document.createElement('div');
           row.className = 'rank-item' + topClass;
@@ -1710,7 +1799,7 @@
             '<div class="rank-num">' + rank + '</div>' +
             '<div class="rank-info">' +
               '<div class="rank-name">' + escapeHtml(p.name) + '</div>' +
-              '<div class="rank-stats">' + p.wins + '勝 ' + p.losses + '敗 (' + p.matchesPlayed + '戦・勝率 ' + winRate + '%)</div>' +
+              '<div class="rank-stats">' + p.wins + '勝 ' + p.losses + '敗 (' + p.matchesPlayed + '戦・勝率 ' + winRate + '%)' + lastDateHtml + '</div>' +
             '</div>' +
             '<div class="rank-score-box">' +
               '<div class="rank-rate">' + p.rating.toFixed(1) + '</div>' +
@@ -1766,14 +1855,14 @@
       function getLatestPoolForTeam() {
         var pool = new Map();
         Object.keys(state.savedRates).forEach(function (name) {
-          pool.set(name, { name: name, rating: Number(state.savedRates[name]), matchesPlayed: 0, isGuest: false });
+          pool.set(name, { name: name, rating: Number(state.savedRates[name]), matchesPlayed: 0, lastMatchTs: null, isGuest: false });
         });
         Object.values(state.players).forEach(function (p) {
-          pool.set(p.name, { name: p.name, rating: Number(p.rating), matchesPlayed: p.matchesPlayed, isGuest: false });
+          pool.set(p.name, { name: p.name, rating: Number(p.rating), matchesPlayed: p.matchesPlayed, lastMatchTs: p.lastMatchTs, isGuest: false });
         });
         Object.keys(state.teamGuests).forEach(function (name) {
           if (!pool.has(name)) {
-            pool.set(name, { name: name, rating: Number(state.teamGuests[name]), matchesPlayed: 0, isGuest: true });
+            pool.set(name, { name: name, rating: Number(state.teamGuests[name]), matchesPlayed: 0, lastMatchTs: null, isGuest: true });
           }
         });
         return Array.from(pool.values()).sort(function (a, b) { return b.rating - a.rating; });
@@ -2120,14 +2209,36 @@
       function renderMatchesTab() {
         var summary = byId('matchCountSummary');
         var wrap = byId('matchesListContainer');
-        summary.textContent = '全 ' + state.matches.length + ' 試合';
+        summary.textContent = '全 ' + state.matches.length + ' 試合（日付順ソート済）';
 
         if (state.matches.length === 0) {
           wrap.innerHTML = '<div class="card" style="text-align:center;color:#64748b;">試合データがありません</div>';
           return;
         }
 
-        var list = state.matchNewestFirst ? state.matches.slice().reverse() : state.matches.slice();
+        // state.matches は常に古い日付→新しい日付の昇順で保持されている
+        // 新しい順表示では日付ブロックを逆順にしつつ、同一日付内の試合番号順を保つ
+        var list = [];
+        if (state.matchNewestFirst) {
+          var groups = [];
+          var groupMap = {};
+          for (var i = 0; i < state.matches.length; i++) {
+            var mItem = state.matches[i];
+            if (!groupMap[mItem.date]) {
+              groupMap[mItem.date] = [];
+              groups.push(groupMap[mItem.date]);
+            }
+            groupMap[mItem.date].push(mItem);
+          }
+          for (var g = groups.length - 1; g >= 0; g--) {
+            for (var j = 0; j < groups[g].length; j++) {
+              list.push(groups[g][j]);
+            }
+          }
+        } else {
+          list = state.matches.slice();
+        }
+
         var html = '';
         var lastDate = '';
 
@@ -2211,7 +2322,7 @@
           return;
         }
 
-        var minRate = Infinity, maxRate = -Infinity, maxStep = 1;
+        var minRate = Infinity, maxRate = -Infinity, maxStep = Math.max(1, state.matches.length);
         targets.forEach(function (p) {
           p.history.forEach(function (h) {
             if (h.rating < minRate) minRate = h.rating;
@@ -2225,7 +2336,7 @@
         maxRate = Math.ceil((maxRate + pad) / 10) * 10;
         if (maxRate === minRate) maxRate += 20;
 
-        var margin = { top: 16, right: 16, bottom: 26, left: 42 };
+        var margin = { top: 16, right: 18, bottom: 32, left: 42 };
         var plotW = W - margin.left - margin.right;
         var plotH = H - margin.top - margin.bottom;
 
@@ -2243,6 +2354,32 @@
           ctx.lineTo(W - margin.right, y);
           ctx.stroke();
           ctx.fillText(String(val), margin.left - 6, y + 3);
+        }
+
+        // X軸の日付目盛りラベル（開始日・中間日・最新日）
+        if (state.matches.length > 0) {
+          var firstMatch = state.matches[0];
+          var midMatch = state.matches[Math.floor((state.matches.length - 1) / 2)];
+          var lastMatch = state.matches[state.matches.length - 1];
+
+          var startLabel = firstMatch.dateTs !== null ? formatShortDateFromTs(firstMatch.dateTs) : '開始';
+          var midLabel = midMatch.dateTs !== null ? formatShortDateFromTs(midMatch.dateTs) : '';
+          var endLabel = lastMatch.dateTs !== null ? formatShortDateFromTs(lastMatch.dateTs) : '最新';
+
+          ctx.fillStyle = '#64748b';
+          ctx.font = '10px sans-serif';
+          var labelY = margin.top + plotH + 18;
+
+          ctx.textAlign = 'left';
+          ctx.fillText(startLabel + ' →', margin.left, labelY);
+
+          if (state.matches.length >= 3 && midLabel && midLabel !== startLabel && midLabel !== endLabel) {
+            ctx.textAlign = 'center';
+            ctx.fillText(midLabel, margin.left + plotW / 2, labelY);
+          }
+
+          ctx.textAlign = 'right';
+          ctx.fillText(endLabel, W - margin.right, labelY);
         }
 
         all.forEach(function (p, idx) {
@@ -2381,6 +2518,30 @@
           renderRankingTab();
         });
 
+        // 直近1カ月（最新試合日から31日以内）不参加の人を一括非表示
+        byId('btnVisRecentMonth').addEventListener('click', function () {
+          var all = getAllPlayersSorted();
+          if (all.length === 0) return;
+          var refTs = getReferenceLatestTs();
+          var hiddenCount = 0;
+          var activeCount = 0;
+
+          all.forEach(function (p) {
+            if (isPlayerActiveWithinLastMonth(p, refTs)) {
+              state.hiddenPlayers.delete(p.name);
+              activeCount++;
+            } else {
+              state.hiddenPlayers.add(p.name);
+              hiddenCount++;
+            }
+          });
+
+          saveHiddenToStorage();
+          renderRankingTab();
+          var baseDateStr = formatShortDateFromTs(refTs);
+          showToast('基準日(' + baseDateStr + ')から1カ月不参加の' + hiddenCount + '名を非表示にしました（' + activeCount + '名表示）');
+        });
+
         byId('btnVisNone').addEventListener('click', function () {
           getAllPlayersSorted().forEach(function (p) { state.hiddenPlayers.add(p.name); });
           saveHiddenToStorage();
@@ -2451,6 +2612,19 @@
             if (!state.hiddenPlayers.has(p.name)) state.teamSelected.add(p.name);
           });
           renderTeamMemberSelector();
+        });
+
+        // 団体戦分けタブ：直近1カ月（31日以内）参加者をワンタップ選択
+        byId('btnTeamRecentMonth').addEventListener('click', function () {
+          var refTs = getReferenceLatestTs();
+          state.teamSelected.clear();
+          getLatestPoolForTeam().forEach(function (p) {
+            if (isPlayerActiveWithinLastMonth(p, refTs)) {
+              state.teamSelected.add(p.name);
+            }
+          });
+          renderTeamMemberSelector();
+          showToast('直近1カ月（基準日 ' + formatShortDateFromTs(refTs) + '）の参加者 ' + state.teamSelected.size + '名を選択しました');
         });
 
         byId('btnTeamAct').addEventListener('click', function () {
